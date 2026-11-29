@@ -20,7 +20,25 @@ export interface NotificationCleanupOptions {
   container?: ServiceWorkerContainer
   document?: Document
   window?: Window
+  /**
+   * Délais de réessai après un retour au premier plan. iOS met un instant à
+   * réexposer les notifications restantes : une seule tentative immédiate
+   * arrive trop tôt et ne voit rien.
+   */
+  retryDelaysMs?: number[]
+  /** Balayage périodique tant que la page est visible (0 = désactivé). */
+  intervalMs?: number
 }
+
+/** Deux réessais couvrent le délai d'iOS sans laisser la page attendre. */
+const DEFAULT_RETRY_DELAYS_MS = [1000, 3000]
+
+/**
+ * Filet de sécurité si `visibilitychange` n'arrive pas (constaté sur iPhone
+ * quand l'app est réveillée par une notification) : au pire, le lot est fermé
+ * dans les quinze secondes.
+ */
+const DEFAULT_INTERVAL_MS = 15_000
 
 /** Ferme toutes les notifications de l'app. Retourne le nombre fermé. */
 export async function closeAppNotifications(
@@ -68,30 +86,62 @@ export function startNotificationCleanup(
   const win = options.window ?? (typeof window !== 'undefined' ? window : undefined)
   if (!container || !doc) return () => {}
 
+  const retryDelays = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS
+  const intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS
+  const timeouts = new Set<number>()
+
   const clear = () => {
     void closeAppNotifications(container)
   }
 
-  const onVisibilityChange = () => {
+  const clearIfVisible = () => {
     if (doc.visibilityState === 'visible') clear()
   }
 
+  /**
+   * Tentative immédiate puis réessais : au moment exact du retour au premier
+   * plan, iOS peut encore renvoyer une liste vide.
+   */
+  const clearSoon = () => {
+    clearIfVisible()
+    for (const delay of retryDelays) {
+      const id = win?.setTimeout(clearIfVisible, delay)
+      if (id !== undefined) timeouts.add(id)
+    }
+  }
+
+  const onVisibilityChange = () => {
+    if (doc.visibilityState === 'visible') clearSoon()
+  }
+
   const onMessage = (event: MessageEvent) => {
-    if (event.data?.type === NOTIFICATIONS_CLICKED) clear()
+    if (event.data?.type === NOTIFICATIONS_CLICKED) clearSoon()
   }
 
   // Démarrage à froid depuis une notification : la page est déjà visible,
   // aucun `visibilitychange` n'arrivera.
-  clear()
+  clearSoon()
 
   doc.addEventListener('visibilitychange', onVisibilityChange)
-  // Restauration depuis le cache de navigation (bfcache).
-  win?.addEventListener('pageshow', clear)
+  // Restauration depuis le cache de navigation (bfcache) et retour de focus.
+  win?.addEventListener('pageshow', clearSoon)
+  win?.addEventListener('focus', clearSoon)
   container.addEventListener('message', onMessage)
 
+  const interval =
+    intervalMs > 0 && win
+      ? win.setInterval(() => {
+          if (doc.visibilityState === 'visible') clear()
+        }, intervalMs)
+      : undefined
+
   return () => {
+    for (const id of timeouts) win?.clearTimeout(id)
+    timeouts.clear()
+    if (interval !== undefined) win?.clearInterval(interval)
     doc.removeEventListener('visibilitychange', onVisibilityChange)
-    win?.removeEventListener('pageshow', clear)
+    win?.removeEventListener('pageshow', clearSoon)
+    win?.removeEventListener('focus', clearSoon)
     container.removeEventListener('message', onMessage)
   }
 }

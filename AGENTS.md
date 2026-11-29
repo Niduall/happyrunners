@@ -580,10 +580,16 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
   ne livre pas toujours cet événement (bug 268797) et `getNotifications()` y a
   longtemps renvoyé une liste vide (bug 258922). `src/services/notificationCleanup.ts`
   refait donc le travail **côté page** à l'ouverture, au retour au premier plan
-  (`visibilitychange`, `pageshow`) et sur le message `notifications-clicked`
-  envoyé par le worker. Ouvrir l'app vaut lecture du lot. Ne pas retirer cet
-  appel de `main.tsx` en le croyant redondant : c'est le seul chemin fiable sur
-  iPhone.
+  (`visibilitychange`, `pageshow`, `focus`) et sur le message
+  `notifications-clicked` envoyé par le worker. Ouvrir l'app vaut lecture du
+  lot. Ne pas retirer cet appel de `main.tsx` en le croyant redondant : c'est
+  le seul chemin fiable sur iPhone.
+- **iOS expose la liste avec un retard** : une tentative immédiate au retour
+  au premier plan renvoie souvent une liste vide. La page réessaie donc à
+  **1 s et 3 s**, et balaie toutes les **15 s** tant qu'elle est visible (filet
+  si `visibilitychange` n'arrive pas). Le worker réessaie aussi à **500 ms et
+  1,5 s** pendant que `waitUntil` le garde en vie. Sans ces réessais, le test
+  « app en arrière-plan » échoue alors que le démarrage à froid fonctionne.
 - **Un abonnement par appareil** (`push_subscriptions`, endpoint unique) et
   **des préférences par personne** (`notification_preferences`). Une ligne de
   préférences absente vaut « tout activé ».
@@ -873,8 +879,8 @@ Fichiers à connaître (liste **non exhaustive** — `ls src/**/*.test.*` pour l
 | `src/services/pushDevice.test.ts` | marqueurs locaux : retrait explicite, profil abonné |
 | `src/services/pushConfigStore.test.ts` | configuration partagée avec le service worker, sans IndexedDB |
 | `src/services/pushSync.test.ts` | resynchronisation à l'ouverture, recréation d'un abonnement disparu |
-| `src/services/notificationCleanup.test.ts` | fermeture du lot côté page : ouverture, retour au premier plan, message du worker |
-| `src/services/pushHandler.test.ts` | clic sur une notification : fermeture du lot et message à la page |
+| `src/services/notificationCleanup.test.ts` | fermeture du lot côté page : ouverture, retour au premier plan, réessais, balayage périodique, message du worker |
+| `src/services/pushHandler.test.ts` | clic sur une notification : fermeture du lot avec réessais et message à la page |
 | `src/hooks/usePushNotifications.test.tsx` | états de l'écran, activation, préférences, resynchronisation |
 | `src/components/NotificationsModal.test.tsx` | catégories, états iPhone/navigateur, fermeture |
 | `src/hooks/useAuth.integration.test.tsx` | flux auth complet + partage d'état |

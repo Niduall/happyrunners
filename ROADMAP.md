@@ -90,7 +90,7 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 
 | Tâche | Pourquoi | Effort | État |
 |---|---|---|---|
-| **Nettoyage des notifications** | Cliquer sur une notification laissait les autres dans le centre, surtout sur iPhone. Le service worker ferme le lot quand `notificationclick` arrive, mais WebKit ne le livre pas toujours et `getNotifications()` peut y être vide. La page ferme désormais le lot à l'ouverture, au retour au premier plan et sur le message envoyé par le worker. | S | ✅ Livré |
+| **Nettoyage des notifications** | Cliquer sur une notification laissait les autres dans le centre, surtout sur iPhone. Le service worker ferme le lot quand `notificationclick` arrive, mais WebKit ne le livre pas toujours et `getNotifications()` peut y être vide. La page ferme désormais le lot à l'ouverture, au retour au premier plan et sur le message envoyé par le worker, avec des réessais (iOS expose la liste en retard) et un balayage périodique. | S | ✅ Livré |
 
 ## À faire ensuite
 

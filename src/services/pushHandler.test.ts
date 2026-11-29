@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import source from '../../public/push-handler.js?raw'
 
 interface NotificationLike {
@@ -51,27 +51,63 @@ function loadPushHandler(windows: WindowClientLike[] = []) {
   return { listeners, notifications, registration }
 }
 
+/**
+ * Déclenche le clic et retourne les promesses de `waitUntil` (fermeture et
+ * navigation sont indépendantes).
+ */
+function fireClick(listener: Listener, notification: NotificationLike) {
+  const works: Promise<unknown>[] = []
+  listener({
+    notification,
+    waitUntil: (promise) => works.push(promise),
+  })
+  return works
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('push-handler — clic sur une notification', () => {
   it('ferme toutes les notifications de l’app, pas seulement celle cliquée', async () => {
     const { listeners, notifications, registration } = loadPushHandler()
-    let work: Promise<unknown> | undefined
 
     const clicked: NotificationLike = {
       close: vi.fn(),
       data: { url: '/messages' },
     }
-    const event: NotificationClickEvent = {
-      notification: clicked,
-      waitUntil: (promise) => {
-        work = promise
-      },
-    }
+    const works = fireClick(listeners.notificationclick, clicked)
 
-    listeners.notificationclick(event)
-    await work
+    await vi.advanceTimersByTimeAsync(2500)
+    await Promise.all(works)
 
     expect(clicked.close).toHaveBeenCalled()
     expect(registration.getNotifications).toHaveBeenCalled()
+    for (const notification of notifications) {
+      expect(notification.close).toHaveBeenCalled()
+    }
+  })
+
+  it('réessaie quand la première lecture est vide (iPhone)', async () => {
+    const { listeners, notifications, registration } = loadPushHandler()
+    registration.getNotifications
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValue(notifications)
+
+    const works = fireClick(listeners.notificationclick, {
+      close: vi.fn(),
+      data: { url: '/' },
+    })
+
+    await vi.advanceTimersByTimeAsync(2500)
+    await Promise.all(works)
+
+    expect(registration.getNotifications).toHaveBeenCalledTimes(3)
     for (const notification of notifications) {
       expect(notification.close).toHaveBeenCalled()
     }
@@ -85,17 +121,14 @@ describe('push-handler — clic sur une notification', () => {
       navigate: vi.fn().mockResolvedValue(undefined),
     }
     const { listeners } = loadPushHandler([page])
-    let work: Promise<unknown> | undefined
 
-    const event: NotificationClickEvent = {
-      notification: { close: vi.fn(), data: { url: '/messages' } },
-      waitUntil: (promise) => {
-        work = promise
-      },
-    }
+    const works = fireClick(listeners.notificationclick, {
+      close: vi.fn(),
+      data: { url: '/messages' },
+    })
 
-    listeners.notificationclick(event)
-    await work
+    await vi.advanceTimersByTimeAsync(2500)
+    await Promise.all(works)
 
     expect(page.postMessage).toHaveBeenCalledWith({
       type: 'notifications-clicked',

@@ -53,6 +53,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -98,17 +99,20 @@ describe('closeAppNotifications', () => {
 })
 
 describe('startNotificationCleanup', () => {
+  const quiet = { retryDelaysMs: [], intervalMs: 0 }
+
   it('nettoie dès l’ouverture de l’app', async () => {
     const { container, registration } = fakeContainer()
 
-    startNotificationCleanup({ container, document, window })
+    const stop = startNotificationCleanup({ container, document, window, ...quiet })
 
     await vi.waitFor(() => expect(registration.getNotifications).toHaveBeenCalled())
+    stop()
   })
 
   it('nettoie au retour au premier plan, pas quand la page se cache', async () => {
     const { container, registration } = fakeContainer()
-    const stop = startNotificationCleanup({ container, document, window })
+    const stop = startNotificationCleanup({ container, document, window, ...quiet })
     await vi.waitFor(() => expect(registration.getNotifications).toHaveBeenCalled())
     registration.getNotifications.mockClear()
 
@@ -123,9 +127,54 @@ describe('startNotificationCleanup', () => {
     stop()
   })
 
+  it('réessaie après le retour au premier plan (iPhone)', async () => {
+    vi.useFakeTimers()
+    const { container, registration } = fakeContainer()
+    const stop = startNotificationCleanup({
+      container,
+      document,
+      window,
+      retryDelaysMs: [1000],
+      intervalMs: 0,
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    registration.getNotifications.mockClear()
+
+    visibility = 'visible'
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(registration.getNotifications).toHaveBeenCalled()
+    stop()
+  })
+
+  it('balaie périodiquement tant que la page est visible', async () => {
+    vi.useFakeTimers()
+    const { container, registration } = fakeContainer()
+    const stop = startNotificationCleanup({
+      container,
+      document,
+      window,
+      retryDelaysMs: [],
+      intervalMs: 5000,
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    registration.getNotifications.mockClear()
+
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(registration.getNotifications).toHaveBeenCalled()
+
+    registration.getNotifications.mockClear()
+    visibility = 'hidden'
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(registration.getNotifications).not.toHaveBeenCalled()
+
+    stop()
+  })
+
   it('nettoie quand le worker signale un clic sur une notification', async () => {
     const { container, registration, emitMessage } = fakeContainer()
-    const stop = startNotificationCleanup({ container, document, window })
+    const stop = startNotificationCleanup({ container, document, window, ...quiet })
     await vi.waitFor(() => expect(registration.getNotifications).toHaveBeenCalled())
     registration.getNotifications.mockClear()
 
@@ -140,7 +189,7 @@ describe('startNotificationCleanup', () => {
 
   it('retire ses écouteurs à l’arrêt', () => {
     const { container, listenerCount } = fakeContainer()
-    const stop = startNotificationCleanup({ container, document, window })
+    const stop = startNotificationCleanup({ container, document, window, ...quiet })
 
     expect(listenerCount('message')).toBe(1)
     stop()

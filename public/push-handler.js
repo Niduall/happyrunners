@@ -218,11 +218,42 @@ function askPageToClear(client) {
 }
 
 /**
+ * Ferme toutes les notifications encore présentes. Sur iPhone, la liste peut
+ * être vide juste après le clic : iOS ne l'a pas encore réexposée.
+ */
+async function closeAllNotifications() {
+  try {
+    const notifications = await self.registration.getNotifications()
+    for (const notification of notifications) notification.close()
+    return notifications.length
+  } catch {
+    return 0
+  }
+}
+
+/**
+ * Réessaie la fermeture après un court délai, pendant que `waitUntil` garde le
+ * worker en vie. Une seule tentative immédiate ne suffit pas sur iPhone quand
+ * l'app était en arrière-plan.
+ */
+async function closeAllWithRetries() {
+  await closeAllNotifications()
+  for (const delay of [500, 1500]) {
+    await new Promise((resolve) => setTimeout(resolve, delay))
+    await closeAllNotifications()
+  }
+}
+
+/**
  * Clic sur une notification : réutilise un onglet déjà ouvert sur la cible,
  * sinon en ouvre un. Sans ça, le clic peut laisser l'app sur l'accueil.
  */
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
+
+  // La fermeture du lot vit sa propre vie : elle ne doit pas retarder
+  // l'ouverture de l'app.
+  event.waitUntil(closeAllWithRetries())
 
   const target = new URL(
     event.notification.data?.url || '/',
@@ -234,9 +265,6 @@ self.addEventListener('notificationclick', (event) => {
       // Chaque message a son propre tag : plusieurs notifications peuvent
       // s'empiler. Ouvrir l'app depuis l'une d'elles vaut lecture du lot ;
       // laisser les autres dans le centre de notifications n'apporte rien.
-      const notifications = await self.registration.getNotifications()
-      for (const notification of notifications) notification.close()
-
       const clients = await self.clients.matchAll({
         type: 'window',
         includeUncontrolled: true,

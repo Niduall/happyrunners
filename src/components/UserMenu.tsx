@@ -15,7 +15,7 @@ import { Input } from './ui/Input'
 import { SecurityModal } from './SecurityModal'
 import { NotificationsModal } from './NotificationsModal'
 import { useAuth } from '../hooks/useAuth'
-import { usePushNotifications } from '../hooks/usePushNotifications'
+import { usePushState } from '../hooks/usePushNotifications'
 
 /** Postgres 23505 sur l'index des noms → « ce nom est déjà pris », pas « erreur ». */
 function isDuplicateNameError(err: unknown): boolean {
@@ -39,7 +39,7 @@ export function UserMenu() {
   const [lastName, setLastName] = useState('')
   const [nameError, setNameError] = useState('')
   const [savingName, setSavingName] = useState(false)
-  const push = usePushNotifications(user?.id ?? null)
+  const push = usePushState()
 
   /**
    * Se déconnecter retire aussi l'abonnement de cet appareil : sinon il

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AuthProvider } from './hooks/useAuth'
+import { PushProvider } from './hooks/usePushNotifications'
 import { startNotificationCleanup } from './services/notificationCleanup'
 import { startServiceWorkerUpdates } from './services/swUpdate'
 import App from './App.tsx'
@@ -15,7 +16,9 @@ if (import.meta.env.PROD) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>
-      <App />
+      <PushProvider>
+        <App />
+      </PushProvider>
     </AuthProvider>
   </StrictMode>
 )

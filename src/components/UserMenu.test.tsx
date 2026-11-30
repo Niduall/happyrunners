@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { UserMenu } from './UserMenu'
 import { AuthProvider } from '../hooks/useAuth'
-import { usePushNotifications } from '../hooks/usePushNotifications'
+import { usePushState } from '../hooks/usePushNotifications'
 import { getUserProfile, updateUserProfile, findProfileByName } from '../services/supabaseService'
 
 vi.mock('../services/supabaseService', () => ({
@@ -15,13 +15,13 @@ vi.mock('../services/supabaseService', () => ({
 }))
 
 vi.mock('../hooks/usePushNotifications', () => ({
-  usePushNotifications: vi.fn(),
+  usePushState: vi.fn(),
 }))
 
 const mockGetProfile = vi.mocked(getUserProfile)
 const mockUpdate = vi.mocked(updateUserProfile)
 const mockFind = vi.mocked(findProfileByName)
-const mockPush = vi.mocked(usePushNotifications)
+const mockPush = vi.mocked(usePushState)
 
 const pushState = () => ({
   status: 'available' as const,

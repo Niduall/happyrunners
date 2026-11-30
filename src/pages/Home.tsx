@@ -8,6 +8,7 @@ import { ParcoursVoteCard } from '../components/ParcoursVoteCard'
 import { ParticipantsTable, type PresenceRow } from '../components/ParticipantsTable'
 import { DeclareRunModal } from '../components/DeclareRunModal'
 import { OfflineBanner } from '../components/OfflineBanner'
+import { PushAdoptionCard } from '../components/PushAdoptionCard'
 import { Button } from '../components/ui/Button'
 import { Card, CardContent } from '../components/ui/Card'
 import { LoginForm } from '../components/Auth'
@@ -300,6 +301,10 @@ export function Home() {
                   </div>
                 </div>
               )}
+
+            {/* Installation puis notifications : la carte suit son rythme
+                (une semaine, trois refus) et disparaît une fois abonné. */}
+            <PushAdoptionCard />
 
             {attendanceError && (
               <div role="alert" className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">

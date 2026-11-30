@@ -697,6 +697,34 @@ et son appel direct à `send-push` échouait en CORS. La vérification se fait e
 conditions réelles : un message envoyé par quelqu'un d'autre, ou le rappel du
 mardi. Ne pas le réintroduire.
 
+#### Adoption : installer puis activer
+
+- **Une seule carte sur l'accueil** (`src/components/PushAdoptionCard.tsx`), en
+  deux temps : installer l'app, puis activer les notifications. Elle disparaît
+  dès que l'appareil est abonné.
+- **Android / Chromium** : `beforeinstallprompt` est capturé au niveau du
+  module (`src/services/installPrompt.ts`), car l'événement peut arriver
+  **avant** le montage de React. Un clic ouvre la boîte native. L'événement est
+  à usage unique : après un refus, la carte bascule sur l'activation, qui
+  fonctionne dans un simple onglet.
+- **iPhone Safari** : Apple n'expose aucun déclencheur d'installation. La carte
+  affiche les trois étapes (Partager → Sur l'écran d'accueil → ouvrir l'icône).
+  Ne pas promettre un bouton qui n'existe pas.
+- **Si l'installation n'est pas proposée** (Firefox, critères non remplis, ou
+  prompt déjà consommé), la carte passe directement à l'activation : sur
+  Android et ordinateur, le push fonctionne sans installer l'app.
+- **Rythme** (`src/services/pushAdoption.ts`, `localStorage` par appareil) :
+  « Plus tard » masque la carte **7 jours** et compte un refus ; **trois refus**
+  l'arrêtent définitivement. Une installation rouvre droit à **un** rappel,
+  celui de l'activation, en remettant les compteurs à zéro une seule fois.
+  Un retrait explicite depuis le menu (`isPushOptedOut()`) masque aussi la
+  carte : on ne relance pas quelqu'un qui a déjà dit non sur cet appareil.
+- **Un seul état partagé** : `PushProvider` (monté dans `main.tsx` sous
+  `AuthProvider`) fait tourner `usePushNotifications` une fois ; la carte et
+  `UserMenu` lisent `usePushState()`. Ne pas rappeler le hook dans chaque
+  composant : deux instances se désynchronisaient (activer depuis la carte
+  laissait le menu sur « Activer »).
+
 ### Accessibilité (tâche 16)
 - Toute modale : `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, et fermeture par **Échap** — sauf pendant une écriture en cours.
 - Tout champ a un `<label htmlFor>` ; sinon un `aria-label` explicite.
@@ -882,6 +910,9 @@ Fichiers à connaître (liste **non exhaustive** — `ls src/**/*.test.*` pour l
 | `src/services/notificationCleanup.test.ts` | fermeture du lot côté page : ouverture, retour au premier plan, réessais, balayage périodique, message du worker |
 | `src/services/pushHandler.test.ts` | clic sur une notification : fermeture du lot avec réessais et message à la page |
 | `src/hooks/usePushNotifications.test.tsx` | états de l'écran, activation, préférences, resynchronisation |
+| `src/services/pushAdoption.test.ts` | rythme de la carte : semaine, trois refus, réouverture après installation, stockage illisible |
+| `src/services/installPrompt.test.ts` | `beforeinstallprompt`, acceptation/refus, `appinstalled`, événement à usage unique |
+| `src/components/PushAdoptionCard.test.tsx` | carte : étapes iPhone, installation Android, activation, blocage, masquage |
 | `src/components/NotificationsModal.test.tsx` | catégories, états iPhone/navigateur, fermeture |
 | `src/hooks/useAuth.integration.test.tsx` | flux auth complet + partage d'état |
 | `src/hooks/useParcoursVotes.test.tsx` | votes hebdo, tri, pendingCount, optimisme |
@@ -1057,6 +1088,11 @@ les scénarios tournent **uniquement sur la base de test** (`.env.test`).
     `startNotificationCleanup()` en production ; sans lui, les notifications
     déjà lues restent dans le centre. Ne pas le supprimer en croyant que le
     service worker suffit.
+7aa. **La carte d'adoption et le menu partagent un seul état push** —
+    `PushProvider` est monté une fois dans `main.tsx` ; les composants lisent
+    `usePushState()`. Rappeler `usePushNotifications` dans la carte créait une
+    seconde instance : activer depuis la carte laissait le menu afficher
+    « Activer », et la resynchronisation de l'appareil partait deux fois.
 8. **`npm run lint` + `npm test` + `npm run build` obligatoires** avant de présenter un changement
 
 ## Known Issues

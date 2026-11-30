@@ -1,6 +1,6 @@
 # Feuille de route — HappyRunners
 
-Dernière mise à jour : **23 novembre 2026**
+Dernière mise à jour : **30 novembre 2026**
 
 Cette feuille de route garde les idées d’amélioration et les fonctionnalités
 envisagées, avec leur priorité et leur coût. Elle ne remplace pas `AGENTS.md`
@@ -143,6 +143,12 @@ native, donc un autre projet que cette PWA.
 - **Sécurité forte** : RLS ouverte et authentification client assumées pour un
   club entre collègues. À revoir seulement si l’app dépasse ce cercle.
 
+## Livré — Adoption des notifications (30 novembre 2026)
+
+| Tâche | Pourquoi | Effort | État |
+|---|---|---|---|
+| **Carte d'adoption** | Sur l'accueil, une carte en deux temps : installer l'app, puis activer les notifications. Android/Chromium ouvre la boîte native (`beforeinstallprompt`) ; iPhone Safari affiche les étapes « Partager → Sur l'écran d'accueil ». « Plus tard » masque 7 jours, trois refus arrêtent les rappels, et une installation rouvre droit à un seul rappel. L'état push est partagé par `PushProvider`, donc la carte et le menu restent synchronisés. | M | ✅ Livré |
+
 ## Déjà livré (ne pas reproposer)
 
 - **Hors ligne réel** : les lectures de l'accueil (parcours, annuaire,
@@ -168,6 +174,9 @@ native, donc un autre projet que cette PWA.
 - Pages secondaires (`Admin`, `Chat`, `ParcoursList`) chargées à la demande.
 - Fichier d’agenda `.ics` de la sortie du mercredi et partage de l’app.
 - Notifications push résilientes, préférences par personne, rappel du mardi.
+- **Carte d'adoption** : installer l'app (bouton natif sur Android, étapes
+  Safari sur iPhone), puis activer les notifications ; « Plus tard » 7 jours,
+  arrêt après trois refus, réouverture après installation.
 - Tests E2E Playwright (connexion/vote, chat + réponse citée, réactions), sur la
   base de test uniquement.
 - PIN optionnel, appareil de confiance, console de réinitialisation admin.

@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react'
+import { useAuth } from './useAuth'
 import {
   getNotificationPreferences,
   saveNotificationPreferences,
@@ -193,4 +201,43 @@ export function usePushNotifications(userNumber: number | null) {
     disable,
     setPreference,
   }
+}
+
+export type PushNotificationsState = ReturnType<typeof usePushNotifications>
+
+/**
+ * État neutre hors `PushProvider`.
+ *
+ * Les écrans montés isolément dans les tests (accueil, menu) ne doivent pas
+ * échouer faute de provider : ils n'affichent simplement aucune carte
+ * d'adoption. En production, `PushProvider` est monté à la racine.
+ */
+const DISABLED_PUSH: PushNotificationsState = {
+  status: 'loading',
+  preferences: DEFAULT_PREFERENCES,
+  saving: false,
+  error: '',
+  enable: async () => {},
+  disable: async () => {},
+  setPreference: async () => {},
+}
+
+const PushContext = createContext<PushNotificationsState | null>(null)
+
+/**
+ * Un seul abonnement pour toute l'application.
+ *
+ * La carte d'adoption de l'accueil et le menu du profil lisent le même état :
+ * activer depuis l'un met l'autre à jour sans rechargement, et la
+ * resynchronisation de l'appareil ne part qu'une fois.
+ */
+export function PushProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+  const push = usePushNotifications(user?.id ?? null)
+  return <PushContext.Provider value={push}>{children}</PushContext.Provider>
+}
+
+/** État partagé des notifications (voir `PushProvider`). */
+export function usePushState(): PushNotificationsState {
+  return useContext(PushContext) ?? DISABLED_PUSH
 }

@@ -9,6 +9,7 @@ import reactionsMigration from '../../migrations/2026-11-06_tache32_reactions_ch
 import repliesMigration from '../../migrations/2026-11-10_tache34_reponse_chat.sql?raw'
 import historyMigration from '../../migrations/2026-11-12_tache35_historique.sql?raw'
 import skipMigration from '../../migrations/2026-11-16_tache36_je_nai_pas_couru.sql?raw'
+import pinMigration from '../../migrations/2026-11-30_message_epingle.sql?raw'
 
 /**
  * schema.sql est la source de vérité de la structure de la base.
@@ -469,6 +470,48 @@ describe('table messages', () => {
     expect(table).toMatch(
       /messages_reply_body_length[\s\S]*?char_length\(reply_to_body\) BETWEEN 1 AND 500/
     )
+  })
+})
+
+describe('message épinglé', () => {
+  it('ajoute pinned_at et garantit une seule épingle', () => {
+    expect(schema).toMatch(
+      /CREATE TABLE IF NOT EXISTS messages[\s\S]*?pinned_at\s+timestamptz/
+    )
+    expect(schema).toMatch(
+      /CREATE UNIQUE INDEX IF NOT EXISTS messages_one_pinned[\s\S]*?WHERE pinned_at IS NOT NULL/
+    )
+  })
+
+  it('épingle via une fonction SECURITY DEFINER, sans ouvrir l’édition', () => {
+    // La table garde son interdiction d'UPDATE : la fonction ne touche que
+    // pinned_at. Un client ne peut pas réécrire le texte d'un message.
+    expect(schema).toMatch(
+      /CREATE OR REPLACE FUNCTION pin_message\(p_message_id uuid\)/
+    )
+    expect(schema).toMatch(/SECURITY DEFINER/)
+    expect(schema).not.toMatch(/CREATE POLICY \w+\s+ON messages FOR UPDATE/)
+  })
+})
+
+describe('migration 2026-11-30 (message épinglé)', () => {
+  it('reprend la colonne, l’index et la fonction', () => {
+    expect(pinMigration).toMatch(/ADD COLUMN IF NOT EXISTS pinned_at/)
+    expect(pinMigration).toMatch(
+      /CREATE UNIQUE INDEX IF NOT EXISTS messages_one_pinned/
+    )
+    expect(pinMigration).toMatch(/CREATE OR REPLACE FUNCTION pin_message/)
+  })
+
+  it('est rejouable et ne supprime aucune donnée', () => {
+    expect(pinMigration).toMatch(/ADD COLUMN IF NOT EXISTS/)
+    expect(pinMigration).toMatch(/CREATE UNIQUE INDEX IF NOT EXISTS/)
+    expect(pinMigration).not.toMatch(/DELETE FROM|TRUNCATE|DROP TABLE/)
+  })
+
+  it('applique tout ou rien', () => {
+    expect(pinMigration).toMatch(/^BEGIN;/m)
+    expect(pinMigration.trimEnd().endsWith('COMMIT;')).toBe(true)
   })
 })
 

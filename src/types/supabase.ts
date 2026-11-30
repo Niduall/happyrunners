@@ -142,6 +142,8 @@ export interface Message {
   reply_to_id?: string | null
   reply_to_body?: string | null
   reply_to_user_number?: number | null
+  /** Épingle : un seul message épinglé à la fois, en haut du fil. */
+  pinned_at?: string | null
 }
 
 /**

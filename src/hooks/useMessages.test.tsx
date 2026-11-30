@@ -4,6 +4,7 @@ import { useMessages } from './useMessages'
 import {
   deleteMessage,
   getRecentMessages,
+  pinMessage,
   purgeOldMessages,
   removeMessageReaction,
   sendMessage,
@@ -19,6 +20,7 @@ vi.mock('../services/supabaseService', () => ({
   purgeOldMessages: vi.fn(),
   setMessageReaction: vi.fn(),
   removeMessageReaction: vi.fn(),
+  pinMessage: vi.fn(),
 }))
 
 const mockGet = vi.mocked(getRecentMessages)
@@ -27,6 +29,7 @@ const mockDelete = vi.mocked(deleteMessage)
 const mockPurge = vi.mocked(purgeOldMessages)
 const mockSetReaction = vi.mocked(setMessageReaction)
 const mockRemoveReaction = vi.mocked(removeMessageReaction)
+const mockPin = vi.mocked(pinMessage)
 
 function message(
   id: string,
@@ -55,6 +58,7 @@ beforeEach(() => {
   })
   mockGet.mockResolvedValue([])
   mockPurge.mockResolvedValue(undefined)
+  mockPin.mockResolvedValue(undefined)
   vi.useFakeTimers({ shouldAdvanceTime: true })
 })
 
@@ -411,6 +415,96 @@ describe('useMessages — réactions', () => {
       expect(await result.current.react('m1', 'like')).toBe(false)
     })
     expect(mockSetReaction).not.toHaveBeenCalled()
+  })
+})
+
+describe('useMessages — message épinglé', () => {
+  it('épingle un message tout de suite, puis prévient le serveur', async () => {
+    mockGet.mockResolvedValue([
+      message('m1', '2026-11-02T10:00:00.000Z'),
+      message('m2', '2026-11-02T11:00:00.000Z'),
+    ])
+
+    const { result } = renderHook(() => useMessages(1))
+    await flush()
+
+    await act(async () => {
+      expect(await result.current.pin('m2')).toBe(true)
+    })
+
+    expect(mockPin).toHaveBeenCalledWith('m2')
+    expect(result.current.pinned?.id).toBe('m2')
+    expect(result.current.messages.find((m) => m.id === 'm1')?.pinned_at).toBeNull()
+  })
+
+  it('une nouvelle épingle remplace la précédente', async () => {
+    mockGet.mockResolvedValue([
+      {
+        ...message('m1', '2026-11-02T10:00:00.000Z'),
+        pinned_at: '2026-11-02T12:00:00.000Z',
+      },
+      message('m2', '2026-11-02T11:00:00.000Z'),
+    ])
+
+    const { result } = renderHook(() => useMessages(1))
+    await flush()
+
+    await act(async () => {
+      await result.current.pin('m2')
+    })
+
+    expect(result.current.pinned?.id).toBe('m2')
+    expect(result.current.messages.find((m) => m.id === 'm1')?.pinned_at).toBeNull()
+  })
+
+  it('retire l’épingle', async () => {
+    mockGet.mockResolvedValue([
+      {
+        ...message('m1', '2026-11-02T10:00:00.000Z'),
+        pinned_at: '2026-11-02T12:00:00.000Z',
+      },
+    ])
+
+    const { result } = renderHook(() => useMessages(1))
+    await flush()
+
+    await act(async () => {
+      expect(await result.current.unpin()).toBe(true)
+    })
+
+    expect(mockPin).toHaveBeenCalledWith(null)
+    expect(result.current.pinned).toBeNull()
+  })
+
+  it('restaure l’épingle précédente si le serveur refuse', async () => {
+    mockGet.mockResolvedValue([
+      {
+        ...message('m1', '2026-11-02T10:00:00.000Z'),
+        pinned_at: '2026-11-02T12:00:00.000Z',
+      },
+      message('m2', '2026-11-02T11:00:00.000Z'),
+    ])
+    mockPin.mockRejectedValue(new Error('refus'))
+
+    const { result } = renderHook(() => useMessages(1))
+    await flush()
+
+    await act(async () => {
+      expect(await result.current.pin('m2')).toBe(false)
+    })
+
+    expect(result.current.pinned?.id).toBe('m1')
+  })
+
+  it('refuse d’épingler un message inconnu ou pas encore enregistré', async () => {
+    const { result } = renderHook(() => useMessages(1))
+    await flush()
+
+    await act(async () => {
+      expect(await result.current.pin('inconnu')).toBe(false)
+    })
+
+    expect(mockPin).not.toHaveBeenCalled()
   })
 })
 

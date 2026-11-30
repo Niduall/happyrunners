@@ -687,7 +687,7 @@ export async function skipWeeklyRun(params: {
  * les deux colonnes affichées sont demandées, pas `created_at`.
  */
 const MESSAGE_COLUMNS =
-  'id,user_number,body,created_at,reply_to_id,reply_to_body,reply_to_user_number,message_reactions(user_number,reaction)'
+  'id,user_number,body,created_at,reply_to_id,reply_to_body,reply_to_user_number,pinned_at,message_reactions(user_number,reaction)'
 
 /** Ligne brute renvoyée par PostgREST : la relation porte le nom de la table. */
 type MessageRow = Omit<Message, 'reactions'> & {
@@ -782,6 +782,20 @@ export async function sendMessage(params: {
 /** Suppression : l'interface ne la propose qu'à l'auteur du message. */
 export async function deleteMessage(id: string): Promise<void> {
   const { error } = await supabase.from('messages').delete().eq('id', id)
+
+  if (error) throw error
+}
+
+/**
+ * Épingle un message, ou retire l'épingle avec `null`.
+ *
+ * Passe par la fonction `pin_message` : `messages` n'a **aucune politique
+ * UPDATE** (un message ne s'édite pas), et la fonction `SECURITY DEFINER` ne
+ * modifie que `pinned_at`, en une seule transaction. L'index partiel garantit
+ * qu'il n'y a jamais deux épingles.
+ */
+export async function pinMessage(id: string | null): Promise<void> {
+  const { error } = await supabase.rpc('pin_message', { p_message_id: id })
 
   if (error) throw error
 }

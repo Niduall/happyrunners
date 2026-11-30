@@ -41,6 +41,7 @@ function setup(props: Partial<Parameters<typeof ChatMessageBubble>[0]> = {}) {
       onRetry={noop}
       onReact={noop}
       onReply={noop}
+      onPin={noop}
       {...props}
     />
   )
@@ -247,8 +248,9 @@ describe('ChatMessageBubble — réactions', () => {
     const palette = screen.getByRole('group', {
       name: 'Actions du message',
     })
-    // Les cinq emoji sont proposés, plus « Répondre » et « Copier ».
-    expect(within(palette).getAllByRole('button')).toHaveLength(7)
+    // Les cinq emoji sont proposés, plus « Répondre », « Épingler » et
+    // « Copier ».
+    expect(within(palette).getAllByRole('button')).toHaveLength(8)
     fireEvent.click(within(palette).getByRole('button', { name: 'J’adore' }))
 
     expect(onReact).toHaveBeenCalledWith('love')
@@ -371,6 +373,32 @@ describe('ChatMessageBubble — réactions', () => {
     )
     expect(
       await screen.findByRole('button', { name: 'Message copié' })
+    ).toBeInTheDocument()
+  })
+
+  it('épingle le message depuis la palette', () => {
+    const onPin = vi.fn()
+    setup({ onPin })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Réagir au message de Ada' })
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Épingler' }))
+
+    expect(onPin).toHaveBeenCalledTimes(1)
+  })
+
+  it('propose de désépingler un message déjà épinglé', () => {
+    setup({
+      message: message({ pinned_at: '2026-11-02T12:00:00.000Z' }),
+    })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Réagir au message de Ada' })
+    )
+
+    expect(
+      screen.getByRole('button', { name: 'Désépingler' })
     ).toBeInTheDocument()
   })
 

@@ -5,7 +5,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { Check, Copy, Reply, SmilePlus, Trash2 } from 'lucide-react'
+import { Check, Copy, Pin, Reply, SmilePlus, Trash2 } from 'lucide-react'
 import type { ChatMessage } from '../hooks/useMessages'
 import {
   REACTION_EMOJI,
@@ -41,6 +41,8 @@ interface ChatMessageBubbleProps {
   onReact: (reaction: ReactionKey) => void
   /** Citer ce message dans la zone de saisie. */
   onReply: () => void
+  /** Épingler ce message, ou retirer l'épingle s'il est déjà épinglé. */
+  onPin: () => void
 }
 
 /**
@@ -72,12 +74,14 @@ export function ChatMessageBubble({
   onRetry,
   onReact,
   onReply,
+  onPin,
 }: ChatMessageBubbleProps) {
   const failed = message.status === 'failed'
   const sending = message.status === 'sending'
   // Un message pas encore enregistré n'a pas d'identifiant serveur : il ne
   // peut pas porter de réaction.
   const canReact = !message.status
+  const isPinned = Boolean(message.pinned_at)
 
   const [pickerOpen, setPickerOpen] = useState(false)
   const [reactorsKey, setReactorsKey] = useState<ReactionKey | null>(null)
@@ -175,6 +179,13 @@ export function ChatMessageBubble({
     setReactorsKey(null)
     // La zone de saisie prend le focus d'elle-même quand la cible change.
     onReply()
+  }
+
+  function choosePin() {
+    closePicker()
+    setReactorsKey(null)
+    onPin()
+    triggerRef.current?.focus()
   }
 
   async function copyBody() {
@@ -534,6 +545,14 @@ export function ChatMessageBubble({
               >
                 <Reply className="h-4 w-4" aria-hidden="true" />
                 Répondre
+              </button>
+              <button
+                type="button"
+                onClick={choosePin}
+                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm text-gray-600 transition-colors hover:bg-gray-50"
+              >
+                <Pin className="h-4 w-4" aria-hidden="true" />
+                {isPinned ? 'Désépingler' : 'Épingler'}
               </button>
               <button
                 type="button"

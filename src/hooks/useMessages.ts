@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   deleteMessage,
   getRecentMessages,
+  pinMessage,
   purgeOldMessages,
   removeMessageReaction,
   sendMessage,
@@ -271,6 +272,80 @@ export function useMessages(
   }, [])
 
   /**
+   * Épingle un message (un seul à la fois) ou retire l'épingle.
+   *
+   * Bascule optimiste : le bandeau change au doigt levé, puis la fonction
+   * `pin_message` est appelée. En cas d'échec, l'épingle précédente est
+   * restaurée — sinon on laisserait croire que le message est en haut pour
+   * tout le monde.
+   */
+  const pin = useCallback(async (messageId: string): Promise<boolean> => {
+    const target = messagesRef.current.find(
+      (message) => message.id === messageId
+    )
+    if (!target || target.status) return false
+
+    const previous = messagesRef.current
+      .filter((message) => message.pinned_at)
+      .map((message) => ({ id: message.id, pinned_at: message.pinned_at }))
+    const now = new Date().toISOString()
+
+    mutationRef.current += 1
+    setMessages((prev) =>
+      prev.map((message) => ({
+        ...message,
+        pinned_at: message.id === messageId ? now : null,
+      }))
+    )
+
+    try {
+      await pinMessage(messageId)
+      mutationRef.current += 1
+      return true
+    } catch {
+      setMessages((prev) =>
+        prev.map((message) => ({
+          ...message,
+          pinned_at:
+            previous.find((entry) => entry.id === message.id)?.pinned_at ??
+            null,
+        }))
+      )
+      mutationRef.current += 1
+      return false
+    }
+  }, [])
+
+  const unpin = useCallback(async (): Promise<boolean> => {
+    const previous = messagesRef.current
+      .filter((message) => message.pinned_at)
+      .map((message) => ({ id: message.id, pinned_at: message.pinned_at }))
+    if (previous.length === 0) return true
+
+    mutationRef.current += 1
+    setMessages((prev) =>
+      prev.map((message) => ({ ...message, pinned_at: null }))
+    )
+
+    try {
+      await pinMessage(null)
+      mutationRef.current += 1
+      return true
+    } catch {
+      setMessages((prev) =>
+        prev.map((message) => ({
+          ...message,
+          pinned_at:
+            previous.find((entry) => entry.id === message.id)?.pinned_at ??
+            null,
+        }))
+      )
+      mutationRef.current += 1
+      return false
+    }
+  }, [])
+
+  /**
    * Ajoute, remplace ou retire la réaction de la personne connectée.
    *
    * Bascule optimiste : la pastille change au doigt levé, puis le serveur est
@@ -339,8 +414,15 @@ export function useMessages(
     [messages, lastReadAt, userNumber]
   )
 
+  /** Le message épinglé, s'il est encore dans la fenêtre des 30 jours. */
+  const pinned = useMemo(
+    () => messages.find((message) => message.pinned_at) ?? null,
+    [messages]
+  )
+
   return {
     messages,
+    pinned,
     loading,
     error,
     unreadCount,
@@ -348,6 +430,8 @@ export function useMessages(
     retry,
     remove,
     react,
+    pin,
+    unpin,
     markAllRead,
     refresh,
   }

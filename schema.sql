@@ -136,6 +136,10 @@ CREATE INDEX IF NOT EXISTS idx_participations_parcours
 --    plus de 30 jours au chargement du chat.
 --
 -- Pas de `updated_at` : un message ne s'édite pas (aucune politique UPDATE).
+--
+-- `pinned_at` est la seule exception : une fonction `SECURITY DEFINER`
+-- (`pin_message`) la modifie, sans ouvrir l'édition du texte. Une seule
+-- épingle à la fois, garantie par l'index partiel ci-dessous.
 CREATE TABLE IF NOT EXISTS messages (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_number integer NOT NULL REFERENCES user_profiles(user_number) ON DELETE CASCADE,
@@ -147,6 +151,8 @@ CREATE TABLE IF NOT EXISTS messages (
   reply_to_id          uuid REFERENCES messages(id) ON DELETE SET NULL,
   reply_to_body        text,
   reply_to_user_number integer REFERENCES user_profiles(user_number) ON DELETE SET NULL,
+  -- Message épinglé en haut du fil. NULL = aucun.
+  pinned_at            timestamptz,
   CONSTRAINT messages_reply_body_length
     CHECK (reply_to_body IS NULL OR char_length(reply_to_body) BETWEEN 1 AND 500)
 );
@@ -156,6 +162,40 @@ CREATE INDEX IF NOT EXISTS idx_messages_created
 
 CREATE INDEX IF NOT EXISTS idx_messages_reply_to
   ON messages USING btree (reply_to_id);
+
+-- Une seule épingle à la fois : l'expression constante ne peut apparaître
+-- qu'une fois parmi les lignes épinglées.
+CREATE UNIQUE INDEX IF NOT EXISTS messages_one_pinned
+  ON messages ((pinned_at IS NOT NULL))
+  WHERE pinned_at IS NOT NULL;
+
+-- Épingler ou retirer l'épingle, sans politique UPDATE sur `messages`.
+--
+-- `SECURITY DEFINER` est indispensable : la table n'a volontairement aucune
+-- politique UPDATE, pour qu'un message ne puisse pas être réécrit avec la clé
+-- anon. La fonction ne touche que `pinned_at`, dans une seule transaction :
+-- l'ancienne épingle tombe avant que la nouvelle soit posée.
+CREATE OR REPLACE FUNCTION pin_message(p_message_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  UPDATE messages
+     SET pinned_at = NULL
+   WHERE pinned_at IS NOT NULL
+     AND (p_message_id IS NULL OR id <> p_message_id);
+
+  IF p_message_id IS NOT NULL THEN
+    UPDATE messages SET pinned_at = now() WHERE id = p_message_id;
+  END IF;
+END;
+$$;
+
+-- Exécution explicite pour la clé anon : le client n'a aucun autre moyen
+-- d'écrire `pinned_at`.
+GRANT EXECUTE ON FUNCTION pin_message(uuid) TO anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Table : message_reactions

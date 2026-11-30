@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Pin, X } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useMessages } from '../hooks/useMessages'
 import { useProfiles } from '../hooks/useProfiles'
@@ -20,7 +20,7 @@ export function Chat() {
   const { user } = useAuth()
   const me = user?.id ?? null
 
-  const { messages, loading, error, send, retry, remove, react, markAllRead } =
+  const { messages, pinned, loading, error, send, retry, remove, react, pin, unpin, markAllRead } =
     useMessages(me)
   const { profiles } = useProfiles(true)
 
@@ -56,6 +56,13 @@ export function Chat() {
     if (!element) return
     element.scrollTop = element.scrollHeight
     setHasNew(false)
+  }, [])
+
+  /** Depuis le bandeau d'épingle : amener le message au centre du fil. */
+  const scrollToMessage = useCallback((id: string) => {
+    document
+      .getElementById(`message-${id}`)
+      ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [])
 
   useLayoutEffect(() => {
@@ -135,6 +142,36 @@ export function Chat() {
         </p>
       )}
 
+      {pinned && (
+        <div className="shrink-0 border-b border-accent/20 bg-accent-light">
+          <div className="mx-auto flex max-w-3xl items-start gap-2 px-4 py-2">
+            <Pin className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => scrollToMessage(pinned.id)}
+              className="min-w-0 flex-1 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              aria-label="Aller au message épinglé"
+            >
+              <span className="block text-xs font-medium text-accent">
+                Message épinglé · {names.get(pinned.user_number) ?? 'Quelqu’un'}
+              </span>
+              <span className="block truncate text-sm text-gray-700">
+                {pinned.body}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void unpin()}
+              aria-label="Retirer l’épingle"
+              title="Retirer l’épingle"
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-accent/10 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
       <div
         ref={listRef}
         role="log"
@@ -177,28 +214,32 @@ export function Chat() {
                   )
 
                   return (
-                    <ChatMessageBubble
-                      key={message.id}
-                      message={message}
-                      isMine={message.user_number === me}
-                      authorName={names.get(message.user_number) ?? 'Quelqu’un'}
-                      grouped={grouped}
-                      me={me}
-                      names={names}
-                      onDelete={() => void remove(message.id)}
-                      onRetry={() => void retry(message.id)}
-                      onReact={(reaction) => void react(message.id, reaction)}
-                      onReply={() =>
-                        setReplyTo({
-                          // Un message pas encore enregistré n'a pas
-                          // d'identifiant serveur : la citation garde le
-                          // texte, sans lien.
-                          id: message.status ? null : message.id,
-                          body: message.body,
-                          userNumber: message.user_number,
-                        })
-                      }
-                    />
+                    <div key={message.id} id={`message-${message.id}`}>
+                      <ChatMessageBubble
+                        message={message}
+                        isMine={message.user_number === me}
+                        authorName={names.get(message.user_number) ?? 'Quelqu’un'}
+                        grouped={grouped}
+                        me={me}
+                        names={names}
+                        onDelete={() => void remove(message.id)}
+                        onRetry={() => void retry(message.id)}
+                        onReact={(reaction) => void react(message.id, reaction)}
+                        onPin={() =>
+                          void (message.pinned_at ? unpin() : pin(message.id))
+                        }
+                        onReply={() =>
+                          setReplyTo({
+                            // Un message pas encore enregistré n'a pas
+                            // d'identifiant serveur : la citation garde le
+                            // texte, sans lien.
+                            id: message.status ? null : message.id,
+                            body: message.body,
+                            userNumber: message.user_number,
+                          })
+                        }
+                      />
+                    </div>
                   )
                 })}
               </div>

@@ -277,6 +277,22 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
   clic droit, ou bouton smiley sur les messages reçus), pas dans un bouton
   permanent sur la bulle. Le bandeau du composeur s'annule sans vider le texte
   déjà saisi, et la saisie reprend le focus après le choix.
+- **Message épinglé** : `messages.pinned_at` (NULL = aucun) et un index partiel
+  unique garantissent **une seule** épingle. Elle s'affiche dans un bandeau
+  au-dessus du fil (auteur, texte tronqué, bouton retirer) et
+  « Épingler / Désépingler » vit dans la palette. N'importe qui peut épingler :
+  c'est un outil de groupe, comme le fil lui-même.
+- **La table `messages` n'a toujours aucune politique UPDATE** : un message ne
+  s'édite pas. L'épingle passe par `pin_message(id)` (`SECURITY DEFINER`), qui
+  ne touche que `pinned_at`, en une transaction. `pin_message(NULL)` retire
+  l'épingle. Ne pas la remplacer par un `update` client : RLS **filtre les
+  lignes sans erreur** (0 ligne modifiée, HTTP 204), donc l'épingle semblerait
+  marcher puis disparaîtrait au rechargement. Et ajouter une politique UPDATE
+  rouvrirait la réécriture du texte.
+- ⚠️ **Ordre de déploiement obligatoire pour l'épingle** : appliquer
+  `migrations/2026-11-30_message_epingle.sql` **avant** de déployer
+  l'interface. `getRecentMessages` sélectionne `pinned_at` ; sans la colonne,
+  le chat entier tombe. Test d'abord, prod ensuite.
 - ⚠️ **Ordre de déploiement obligatoire** : appliquer la migration
   `message_reactions` **avant** de déployer l'interface. La requête du chat
   référence la table : sans elle, `getRecentMessages` échoue et le fil ne
@@ -930,9 +946,9 @@ Fichiers à connaître (liste **non exhaustive** — `ls src/**/*.test.*` pour l
 | `src/services/supabaseService.offline.test.ts` | les lectures servent le cache hors ligne sans appel réseau |
 | `src/services/gpxParser.test.ts` | XML/JSON GPX, distance, dénivelé, simplification, bounds |
 | `src/services/messages.test.ts` | fenêtre 30 j, validation, regroupement par jour, non-lus |
-| `src/hooks/useMessages.test.tsx` | polling, envoi optimiste, échec, purge, course polling/envoi |
+| `src/hooks/useMessages.test.tsx` | polling, envoi optimiste, échec, purge, épingle optimiste, course polling/envoi |
 | `src/hooks/useUnreadMessages.test.tsx` | pastille : première visite, 30 s, retour d'onglet |
-| `src/pages/Chat.test.tsx` | lecture ouverte, fil, marquage lu, prénoms en double |
+| `src/pages/Chat.test.tsx` | lecture ouverte, fil, marquage lu, prénoms en double, bandeau d’épingle |
 | `src/services/history.test.ts` | semaines passées, une sortie par personne, stats km/D+ |
 | `src/hooks/useHistory.test.tsx` | verrouillage : seule la semaine la plus récente est déclarable ou retirable |
 | `src/hooks/useLastRun.test.tsx` | semaine déclarable sur l'accueil, sortie existante, déclaration, « je n'ai pas couru » |
@@ -1093,6 +1109,12 @@ les scénarios tournent **uniquement sur la base de test** (`.env.test`).
     `usePushState()`. Rappeler `usePushNotifications` dans la carte créait une
     seconde instance : activer depuis la carte laissait le menu afficher
     « Activer », et la resynchronisation de l'appareil partait deux fois.
+7ab. **L’épingle ne s’écrit pas avec un `update` client** — `messages` n’a
+    volontairement aucune politique UPDATE : un message ne s’édite pas. La
+    fonction `pin_message` (`SECURITY DEFINER`) ne touche que `pinned_at`, et
+    l’index partiel `messages_one_pinned` garantit une seule épingle. Appliquer
+    `migrations/2026-11-30_message_epingle.sql` avant de déployer l’interface :
+    `getRecentMessages` sélectionne `pinned_at`.
 8. **`npm run lint` + `npm test` + `npm run build` obligatoires** avant de présenter un changement
 
 ## Known Issues

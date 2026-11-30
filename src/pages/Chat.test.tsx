@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../hooks/useAuth'
 import { Chat } from './Chat'
 import {
   getAllProfiles,
   getRecentMessages,
+  pinMessage,
   purgeOldMessages,
 } from '../services/supabaseService'
 import { MESSAGES_LAST_READ_KEY } from '../services/messages'
@@ -19,12 +21,14 @@ vi.mock('../services/supabaseService', async (importOriginal) => {
     getRecentMessages: vi.fn(),
     getAllProfiles: vi.fn(),
     purgeOldMessages: vi.fn(),
+    pinMessage: vi.fn(),
   }
 })
 
 const mockGet = vi.mocked(getRecentMessages)
 const mockProfiles = vi.mocked(getAllProfiles)
 const mockPurge = vi.mocked(purgeOldMessages)
+const mockPin = vi.mocked(pinMessage)
 
 const NOW = new Date().toISOString()
 
@@ -47,6 +51,7 @@ beforeEach(() => {
   localStorage.clear()
   mockGet.mockResolvedValue([])
   mockPurge.mockResolvedValue(undefined)
+  mockPin.mockResolvedValue(undefined)
   mockProfiles.mockResolvedValue([
     { user_number: 2, first_name: 'Ada', last_name: 'Lovelace' },
   ])
@@ -123,5 +128,44 @@ describe('Chat — lecture ouverte', () => {
     expect(
       screen.getByText('Choisis ton nom pour écrire.')
     ).toBeInTheDocument()
+  })
+})
+
+describe('Chat — message épinglé', () => {
+  it('garde le message épinglé au-dessus du fil', async () => {
+    mockGet.mockResolvedValue([
+      {
+        ...message('m1', 2, 'Parcours du jour : les berges'),
+        pinned_at: NOW,
+      },
+      message('m2', 2, 'D’accord'),
+    ])
+
+    renderChat()
+
+    const banner = await screen.findByLabelText('Aller au message épinglé')
+    expect(banner).toHaveTextContent('Message épinglé · Ada')
+    expect(banner).toHaveTextContent('Parcours du jour : les berges')
+  })
+
+  it('retire l’épingle depuis le bandeau', async () => {
+    mockGet.mockResolvedValue([
+      {
+        ...message('m1', 2, 'Consignes de sécurité'),
+        pinned_at: NOW,
+      },
+    ])
+    const user = userEvent.setup()
+
+    renderChat()
+
+    await user.click(await screen.findByLabelText('Retirer l’épingle'))
+
+    expect(mockPin).toHaveBeenCalledWith(null)
+    await waitFor(() =>
+      expect(
+        screen.queryByLabelText('Aller au message épinglé')
+      ).not.toBeInTheDocument()
+    )
   })
 })

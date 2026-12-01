@@ -9,12 +9,12 @@ import { Check, Copy, Pin, Plus, Reply, SmilePlus, Trash2, X } from 'lucide-reac
 import type { ChatMessage } from '../hooks/useMessages'
 import { ReactionPicker } from './ReactionPicker'
 import {
+  QUICK_REACTION_KEYS as REACTION_KEYS,
   REACTION_EMOJI,
-  REACTION_KEYS,
   REACTION_LABELS,
-  formatMessageTime,
-  summarizeReactions,
-} from '../services/messages'
+} from '../services/reactions'
+import { summarizeReactions } from '../services/reactionSummary'
+import { formatMessageTime } from '../services/messages'
 import type { ReactionKey } from '../types/supabase'
 import { cn } from '../lib/utils'
 

@@ -1,13 +1,6 @@
 import { format, isSameDay, startOfDay, subDays } from 'date-fns'
 import { fr } from 'date-fns/locale'
-import type { Message, MessageReaction, ReactionKey } from '../types/supabase'
-import {
-  QUICK_REACTION_KEYS,
-  REACTION_EMOJI,
-  REACTION_LABELS,
-  reactionByKey,
-  reactionOrder,
-} from './reactions'
+import type { Message, ReactionKey } from '../types/supabase'
 
 /**
  * Logique pure du fil de discussion : fenêtre de rétention, validation,
@@ -183,85 +176,6 @@ export function writeLastRead(iso: string): void {
 }
 
 // ===== RÉACTIONS =====
-
-/**
- * Palette rapide, dans l'ordre d'affichage.
- *
- * Ce sont les cinq réactions historiques : le geste courant (appui long, un
- * tap) ne doit pas coûter un écran de plus. Le catalogue complet vit dans
- * `reactions.ts` et s'ouvre depuis « Plus ».
- *
- * Les clés sont stables en base ; changer un emoji ne touche pas aux données.
- */
-export const REACTION_KEYS = QUICK_REACTION_KEYS
-
-export { REACTION_EMOJI, REACTION_LABELS }
-
-export interface ReactionSummary {
-  key: ReactionKey
-  emoji: string
-  label: string
-  count: number
-  /** La personne connectée a choisi cette réaction. */
-  mine: boolean
-  /** Qui a choisi cet emoji, par `user_number` croissant (liste stable). */
-  userNumbers: number[]
-}
-
-/**
- * Résumé affiché sous la bulle : une entrée par emoji utilisé, dans l'ordre
- * de la palette, avec le nombre, le choix de la personne connectée et les
- * auteurs.
- *
- * Les auteurs sont triés par `user_number` : l'ordre renvoyé par la base n'est
- * pas garanti, et un tri stable évite que la liste « qui a réagi » change
- * d'ordre à chaque polling.
- *
- * Les réactions d'une personne absente (profil supprimé) ne comptent pas :
- * `ON DELETE CASCADE` les retire déjà côté base, ce filtre couvre l'intervalle
- * entre deux pollings.
- */
-export function summarizeReactions(
-  reactions: readonly MessageReaction[] | undefined,
-  me: number | null
-): ReactionSummary[] {
-  const counts = new Map<
-    ReactionKey,
-    { count: number; mine: boolean; userNumbers: number[] }
-  >()
-
-  for (const reaction of reactions ?? []) {
-    const current = counts.get(reaction.reaction) ?? {
-      count: 0,
-      mine: false,
-      userNumbers: [],
-    }
-    current.count += 1
-    if (me !== null && reaction.user_number === me) current.mine = true
-    current.userNumbers.push(reaction.user_number)
-    counts.set(reaction.reaction, current)
-  }
-
-  return [...counts.entries()]
-    .flatMap(([key, entry]) => {
-      const meta = reactionByKey(key)
-      // Clé inconnue : elle vient d'une autre version du client (le format est
-      // libre en base). On ne peut pas l'afficher ; l'inventer serait pire.
-      if (!meta) return []
-      return [{
-        key: meta.key,
-        emoji: meta.emoji,
-        label: meta.label,
-        count: entry.count,
-        mine: entry.mine,
-        userNumbers: [...entry.userNumbers].sort((a, b) => a - b),
-      }]
-    })
-    .sort(
-      (a, b) =>
-        b.count - a.count || reactionOrder(a.key) - reactionOrder(b.key)
-    )
-}
 
 /**
  * Effet d'un appui sur `key` : choisir un autre emoji remplace le précédent,

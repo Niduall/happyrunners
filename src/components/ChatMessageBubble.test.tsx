@@ -248,9 +248,9 @@ describe('ChatMessageBubble — réactions', () => {
     const palette = screen.getByRole('group', {
       name: 'Actions du message',
     })
-    // Les cinq emoji sont proposés, plus « Répondre », « Épingler » et
-    // « Copier ».
-    expect(within(palette).getAllByRole('button')).toHaveLength(8)
+    // Les cinq emoji sont proposés, plus « Plus de réactions », « Répondre »,
+    // « Épingler » et « Copier ».
+    expect(within(palette).getAllByRole('button')).toHaveLength(9)
     fireEvent.click(within(palette).getByRole('button', { name: 'J’adore' }))
 
     expect(onReact).toHaveBeenCalledWith('love')
@@ -400,6 +400,54 @@ describe('ChatMessageBubble — réactions', () => {
     expect(
       screen.getByRole('button', { name: 'Désépingler' })
     ).toBeInTheDocument()
+  })
+
+  it('ouvre le sélecteur complet depuis la palette', () => {
+    const onReact = vi.fn()
+    setup({ onReact })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Réagir au message de Ada' })
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Plus de réactions' })
+    )
+
+    const dialog = screen.getByRole('dialog', { name: 'Choisir une réaction' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sourire' }))
+
+    expect(onReact).toHaveBeenCalledWith('smile')
+    expect(
+      screen.queryByRole('dialog', { name: 'Choisir une réaction' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('regroupe les pastilles au-delà de cinq', () => {
+    setup({
+      message: message({
+        reactions: [
+          { user_number: 1, reaction: 'like' },
+          { user_number: 2, reaction: 'love' },
+          { user_number: 3, reaction: 'laugh' },
+          { user_number: 4, reaction: 'run' },
+          { user_number: 5, reaction: 'fire' },
+          { user_number: 6, reaction: 'tada' },
+        ],
+      }),
+    })
+
+    // Quatre pastilles, puis un compteur pour les deux dernières.
+    expect(
+      screen.getAllByRole('button', { name: /personne/ })
+    ).toHaveLength(4)
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Voir les 2 autres réactions' })
+    )
+
+    const dialog = screen.getByRole('dialog', { name: 'Toutes les réactions' })
+    expect(within(dialog).getByText('Bravo · 1')).toBeInTheDocument()
+    expect(within(dialog).getByText('Youpi · 1')).toBeInTheDocument()
   })
 
   it('ne propose pas de bouton de réaction sur ses propres messages', () => {

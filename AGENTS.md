@@ -207,10 +207,26 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
   `message_reactions(message_id, user_number)` porte la règle ; réagir à
   nouveau remplace la ligne (upsert), réappuyer sur le même emoji la retire.
   Ne pas autoriser plusieurs emoji par personne sans changer la clé primaire.
-- **La palette est fixe** (`like`, `love`, `laugh`, `run`, `fire` dans
-  `messages.ts`). On stocke la **clé**, pas l'emoji : changer un emoji ne
-  demande aucune migration. Ne pas accepter un emoji arbitraire venu du
-  clavier sans élargir le `CHECK` et la largeur des pastilles.
+- **Le catalogue vit dans `src/services/reactions.ts`** : plus de 130 emoji,
+  un libellé français et des mots-clés par clé. `ReactionKey` en est
+  dérivé, donc ajouter un emoji = ajouter une entrée, rien d'autre à câbler.
+  La palette rapide garde les cinq historiques (`like`, `love`, `laugh`, `run`,
+  `fire`) ; « Plus de réactions » ouvre le sélecteur complet (recherche sans
+  accents, catégories, grille). On stocke toujours la **clé**, jamais l'emoji :
+  changer un emoji ne touche pas aux données.
+- **La base valide un FORMAT, pas une liste** : `reaction ~
+  '^[a-z][a-z0-9_]{0,23}$'` (migration `2026-12-01_reactions_elargies.sql`).
+  C'est ce qui évite une migration par emoji. Une clé inconnue du client est
+  ignorée à l'affichage (`summarizeReactions`), jamais inventée : la base et
+  l'interface peuvent évoluer séparément.
+- **Cinq pastilles au maximum, puis « +N »** : au-delà, elles mangeraient plus
+  de place que le message. « +N » ouvre la liste complète groupée par emoji.
+  Les pastilles restent triées par nombre décroissant, puis par ordre du
+  catalogue à égalité.
+- **Le sélecteur ne vide pas sa recherche quand le fil se rafraîchit** :
+  l'effet d'ouverture ne dépend que de `open`, `onClose` passe par une ref. Un
+  effet dépendant de `onClose` se relançait à chaque rendu du parent (polling
+  de 5 s) et effaçait la frappe en cours.
 - **Les réactions se chargent avec le message** (`select` imbriqué
   `message_reactions(user_number,reaction)`) : pas de N+1 à chaque polling de
   5 s. Un message optimiste (`pending-…`) n'a pas d'identifiant serveur et ne
@@ -946,6 +962,8 @@ Fichiers à connaître (liste **non exhaustive** — `ls src/**/*.test.*` pour l
 | `src/services/supabaseService.offline.test.ts` | les lectures servent le cache hors ligne sans appel réseau |
 | `src/services/gpxParser.test.ts` | XML/JSON GPX, distance, dénivelé, simplification, bounds |
 | `src/services/messages.test.ts` | fenêtre 30 j, validation, regroupement par jour, non-lus |
+| `src/services/reactions.test.ts` | catalogue : clés uniques au format de la base, catalogue ↔ emoji/libellés, recherche sans accents, ordre |
+| `src/components/ReactionPicker.test.tsx` | sélecteur : recherche, catégories, choix, Échap, focus rendu, saisie conservée pendant un rafraîchissement |
 | `src/hooks/useMessages.test.tsx` | polling, envoi optimiste, échec, purge, épingle optimiste, course polling/envoi |
 | `src/hooks/useUnreadMessages.test.tsx` | pastille : première visite, 30 s, retour d'onglet |
 | `src/pages/Chat.test.tsx` | lecture ouverte, fil, marquage lu, prénoms en double, bandeau d’épingle |
@@ -1115,6 +1133,13 @@ les scénarios tournent **uniquement sur la base de test** (`.env.test`).
     l’index partiel `messages_one_pinned` garantit une seule épingle. Appliquer
     `migrations/2026-11-30_message_epingle.sql` avant de déployer l’interface :
     `getRecentMessages` sélectionne `pinned_at`.
+7ac. **La palette élargie se migre avant l’interface** — le nouveau `CHECK`
+    accepte un format de clé au lieu de cinq valeurs. Tant qu’il n’est pas
+    appliqué, toute réaction hors des cinq historiques est refusée
+    (`23514`), donc la nouvelle palette semble « ne rien enregistrer ».
+    Appliquer `migrations/2026-12-01_reactions_elargies.sql` d’abord sur la
+    base de test, vérifier, puis en prod, et seulement ensuite pousser. Les
+    données existantes respectent déjà le nouveau format : aucune perte.
 8. **`npm run lint` + `npm test` + `npm run build` obligatoires** avant de présenter un changement
 
 ## Known Issues

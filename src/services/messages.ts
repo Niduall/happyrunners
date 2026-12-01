@@ -1,6 +1,13 @@
 import { format, isSameDay, startOfDay, subDays } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import type { Message, MessageReaction, ReactionKey } from '../types/supabase'
+import {
+  QUICK_REACTION_KEYS,
+  REACTION_EMOJI,
+  REACTION_LABELS,
+  reactionByKey,
+  reactionOrder,
+} from './reactions'
 
 /**
  * Logique pure du fil de discussion : fenêtre de rétention, validation,
@@ -178,31 +185,17 @@ export function writeLastRead(iso: string): void {
 // ===== RÉACTIONS =====
 
 /**
- * Palette fixe, dans l'ordre d'affichage.
+ * Palette rapide, dans l'ordre d'affichage.
  *
- * Une palette plutôt que le clavier complet : les pastilles sous la bulle
- * restent compactes, le rendu est identique sur iOS et Android, et il n'y a
- * pas de clavier à ouvrir/fermer au milieu du fil. Les clés sont stables en
- * base ; changer un emoji ne touche pas aux données.
+ * Ce sont les cinq réactions historiques : le geste courant (appui long, un
+ * tap) ne doit pas coûter un écran de plus. Le catalogue complet vit dans
+ * `reactions.ts` et s'ouvre depuis « Plus ».
+ *
+ * Les clés sont stables en base ; changer un emoji ne touche pas aux données.
  */
-export const REACTION_KEYS = ['like', 'love', 'laugh', 'run', 'fire'] as const
+export const REACTION_KEYS = QUICK_REACTION_KEYS
 
-export const REACTION_EMOJI: Record<ReactionKey, string> = {
-  like: '👍',
-  love: '❤️',
-  laugh: '😂',
-  run: '🏃',
-  fire: '🔥',
-}
-
-/** Libellés lus par les lecteurs d'écran (l'emoji seul est ambigu). */
-export const REACTION_LABELS: Record<ReactionKey, string> = {
-  like: 'J’aime',
-  love: 'J’adore',
-  laugh: 'Ça me fait rire',
-  run: 'On court',
-  fire: 'Bravo',
-}
+export { REACTION_EMOJI, REACTION_LABELS }
 
 export interface ReactionSummary {
   key: ReactionKey
@@ -249,18 +242,25 @@ export function summarizeReactions(
     counts.set(reaction.reaction, current)
   }
 
-  return REACTION_KEYS.flatMap((key) => {
-    const entry = counts.get(key)
-    if (!entry) return []
-    return [{
-      key,
-      emoji: REACTION_EMOJI[key],
-      label: REACTION_LABELS[key],
-      count: entry.count,
-      mine: entry.mine,
-      userNumbers: [...entry.userNumbers].sort((a, b) => a - b),
-    }]
-  })
+  return [...counts.entries()]
+    .flatMap(([key, entry]) => {
+      const meta = reactionByKey(key)
+      // Clé inconnue : elle vient d'une autre version du client (le format est
+      // libre en base). On ne peut pas l'afficher ; l'inventer serait pire.
+      if (!meta) return []
+      return [{
+        key: meta.key,
+        emoji: meta.emoji,
+        label: meta.label,
+        count: entry.count,
+        mine: entry.mine,
+        userNumbers: [...entry.userNumbers].sort((a, b) => a - b),
+      }]
+    })
+    .sort(
+      (a, b) =>
+        b.count - a.count || reactionOrder(a.key) - reactionOrder(b.key)
+    )
 }
 
 /**

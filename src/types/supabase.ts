@@ -147,17 +147,23 @@ export interface Message {
 }
 
 /**
- * Clés de la palette de réactions.
+ * Clés des réactions.
  *
- * On stocke une clé et non un emoji : la palette se change côté client sans
- * migration, et le CHECK de `message_reactions` interdit une valeur inconnue.
+ * On stocke une clé et non un emoji : le catalogue se change côté client sans
+ * migration. La base vérifie seulement le **format** de la clé ; le catalogue
+ * (`services/reactions.ts`) décide de ce que l'interface propose et sait
+ * afficher.
+ *
+ * Le type vit avec le catalogue pour rester une seule source de vérité ; il
+ * est ré-exporté ici parce que tout le reste du code importe ses types de
+ * `types/supabase`.
  */
-export type ReactionKey = 'like' | 'love' | 'laugh' | 'run' | 'fire'
+export type { ReactionKey } from '../services/reactions'
 
 /** Une réaction : la clé primaire (message, personne) en garantit l'unicité. */
 export interface MessageReaction {
   user_number: number
-  reaction: ReactionKey
+  reaction: import('../services/reactions').ReactionKey
 }
 
 /**

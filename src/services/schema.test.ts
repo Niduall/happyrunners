@@ -10,6 +10,7 @@ import repliesMigration from '../../migrations/2026-11-10_tache34_reponse_chat.s
 import historyMigration from '../../migrations/2026-11-12_tache35_historique.sql?raw'
 import skipMigration from '../../migrations/2026-11-16_tache36_je_nai_pas_couru.sql?raw'
 import pinMigration from '../../migrations/2026-11-30_message_epingle.sql?raw'
+import wideReactionsMigration from '../../migrations/2026-12-01_reactions_elargies.sql?raw'
 
 /**
  * schema.sql est la source de vérité de la structure de la base.
@@ -515,6 +516,26 @@ describe('migration 2026-11-30 (message épinglé)', () => {
   })
 })
 
+describe('migration 2026-12-01 (réactions élargies)', () => {
+  it('remplace la liste fermée par un format de clé', () => {
+    expect(wideReactionsMigration).toMatch(
+      /DROP CONSTRAINT IF EXISTS message_reactions_reaction_check/
+    )
+    expect(wideReactionsMigration).toMatch(
+      /CHECK \(reaction ~ '\^\[a-z\]\[a-z0-9_\]\{0,23\}\$'\)/
+    )
+  })
+
+  it('est rejouable et ne touche aucune donnée', () => {
+    expect(wideReactionsMigration).toMatch(/DROP CONSTRAINT IF EXISTS/)
+    expect(wideReactionsMigration).not.toMatch(
+      /DELETE FROM|TRUNCATE|DROP TABLE|DROP COLUMN/
+    )
+    expect(wideReactionsMigration).toMatch(/^BEGIN;/m)
+    expect(wideReactionsMigration.trimEnd().endsWith('COMMIT;')).toBe(true)
+  })
+})
+
 describe('migration 2026-10-25 (tâche 17)', () => {
   it('reprend les mêmes objets que schema.sql', () => {
     for (const table of ['parcours', 'attendances', 'participations']) {
@@ -552,9 +573,11 @@ describe('table message_reactions', () => {
     )
   })
 
-  it('borne les clés de réaction en base', () => {
+  it('borne le format des clés de réaction, sans figer le catalogue', () => {
+    // Liste fermée = une migration par emoji. La base garantit un format sûr,
+    // le client décide de ce qu'il sait afficher.
     expect(schema).toMatch(
-      /CHECK \(reaction IN \('like', 'love', 'laugh', 'run', 'fire'\)\)/
+      /CHECK \(reaction ~ '\^\[a-z\]\[a-z0-9_\]\{0,23\}\$'\)/
     )
   })
 

@@ -5,8 +5,9 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { Check, Copy, Pin, Reply, SmilePlus, Trash2 } from 'lucide-react'
+import { Check, Copy, Pin, Plus, Reply, SmilePlus, Trash2, X } from 'lucide-react'
 import type { ChatMessage } from '../hooks/useMessages'
+import { ReactionPicker } from './ReactionPicker'
 import {
   REACTION_EMOJI,
   REACTION_KEYS,
@@ -25,6 +26,13 @@ const MOVE_TOLERANCE_PX = 8
 
 /** Sous cette distance au haut de l'écran, la palette s'ouvre vers le bas. */
 const FLIP_THRESHOLD_PX = 190
+
+/**
+ * Pastilles affichées sous une bulle avant de passer à « +N ». Au-delà, elles
+ * mangeraient plus de place que le message, surtout quand un groupe de quinze
+ * personnes choisit quinze emoji différents.
+ */
+const MAX_VISIBLE_REACTIONS = 5
 
 interface ChatMessageBubbleProps {
   message: ChatMessage
@@ -84,6 +92,8 @@ export function ChatMessageBubble({
   const isPinned = Boolean(message.pinned_at)
 
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerExpanded, setPickerExpanded] = useState(false)
+  const [totalsOpen, setTotalsOpen] = useState(false)
   const [reactorsKey, setReactorsKey] = useState<ReactionKey | null>(null)
   const [dropUp, setDropUp] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -99,6 +109,13 @@ export function ChatMessageBubble({
   const pressOriginRef = useRef<{ x: number; y: number } | null>(null)
 
   const reactions = summarizeReactions(message.reactions, me)
+  // Au-delà du seuil, la dernière place est prise par « +N » : quatre pastilles
+  // et un compteur restent lisibles, quinze non.
+  const shownReactions =
+    reactions.length > MAX_VISIBLE_REACTIONS
+      ? reactions.slice(0, MAX_VISIBLE_REACTIONS - 1)
+      : reactions
+  const hiddenReactionCount = reactions.length - shownReactions.length
   const reactorsOpen = reactorsKey !== null
   const myReaction = message.reactions?.find(
     (reaction) => reaction.user_number === me
@@ -167,11 +184,18 @@ export function ChatMessageBubble({
 
   function chooseReaction(reaction: ReactionKey) {
     closePicker()
+    setPickerExpanded(false)
     setReactorsKey(null)
     onReact(reaction)
     // Rendre le focus au bouton d'origine : au clavier, on ne se retrouve pas
     // nulle part après un choix.
     triggerRef.current?.focus()
+  }
+
+  function chooseMore() {
+    closePicker()
+    setReactorsKey(null)
+    setPickerExpanded(true)
   }
 
   function chooseReply() {
@@ -456,7 +480,7 @@ export function ChatMessageBubble({
               isMine ? 'self-end mr-2' : 'self-start ml-2'
             )}
           >
-            {reactions.map((reaction) => (
+            {shownReactions.map((reaction) => (
               <button
                 key={reaction.key}
                 type="button"
@@ -489,6 +513,17 @@ export function ChatMessageBubble({
                 <span aria-hidden="true">{reaction.count}</span>
               </button>
             ))}
+            {hiddenReactionCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setTotalsOpen(true)}
+                aria-haspopup="dialog"
+                aria-label={`Voir les ${hiddenReactionCount} autres réactions`}
+                className="relative flex min-h-9 items-center rounded-full border border-gray-200 bg-white px-2.5 text-xs font-medium text-gray-600 ring-2 ring-gray-50 transition-colors after:absolute after:-inset-1 after:content-[''] hover:bg-gray-50"
+              >
+                +{hiddenReactionCount}
+              </button>
+            )}
           </div>
         )}
 
@@ -538,6 +573,14 @@ export function ChatMessageBubble({
             </div>
 
             <div className="mt-1 border-t border-gray-100 pt-1">
+              <button
+                type="button"
+                onClick={chooseMore}
+                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm text-gray-600 transition-colors hover:bg-gray-50"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Plus de réactions
+              </button>
               <button
                 type="button"
                 onClick={chooseReply}
@@ -619,7 +662,65 @@ export function ChatMessageBubble({
             </ul>
           </div>
         )}
+
+        {totalsOpen && (
+          <div
+            role="dialog"
+            aria-label="Toutes les réactions"
+            className={cn(
+              'absolute z-30 w-[248px] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg',
+              isMine ? 'right-0' : 'left-0',
+              dropUp ? 'top-full mt-2' : 'bottom-full mb-2'
+            )}
+          >
+            <div className="flex items-center justify-between px-3 pt-2 pb-1">
+              <p className="text-xs font-medium text-gray-500">
+                Toutes les réactions
+              </p>
+              <button
+                type="button"
+                onClick={() => setTotalsOpen(false)}
+                aria-label="Fermer la liste des réactions"
+                className="rounded-md p-1 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+            <ul className="max-h-56 overflow-y-auto pb-1">
+              {reactions.map((reaction) => (
+                <li
+                  key={reaction.key}
+                  className="flex items-start gap-2 px-3 py-2 text-sm"
+                >
+                  <span aria-hidden="true" className="shrink-0 text-base">
+                    {reaction.emoji}
+                  </span>
+                  <span className="min-w-0 flex-1 text-gray-900">
+                    <span className="font-medium">
+                      {reaction.label} · {reaction.count}
+                    </span>
+                    <span className="block text-xs text-gray-500">
+                      {reaction.userNumbers
+                        .map((userNumber) => {
+                          const name = names.get(userNumber) ?? 'Quelqu’un'
+                          return userNumber === me ? `${name} (vous)` : name
+                        })
+                        .join(', ')}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
+
+      <ReactionPicker
+        open={pickerExpanded}
+        myReaction={myReaction}
+        onClose={() => setPickerExpanded(false)}
+        onSelect={chooseReaction}
+      />
     </div>
   )
 }

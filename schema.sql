@@ -212,7 +212,10 @@ GRANT EXECUTE ON FUNCTION pin_message(uuid) TO anon, authenticated;
 CREATE TABLE IF NOT EXISTS message_reactions (
   message_id  uuid    NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
   user_number integer NOT NULL REFERENCES user_profiles(user_number) ON DELETE CASCADE,
-  reaction    text    NOT NULL CHECK (reaction IN ('like', 'love', 'laugh', 'run', 'fire')),
+  -- Clé stable du catalogue (`like`, `tada`…), jamais l'emoji. Le CHECK porte
+  -- sur le FORMAT et non sur une liste : ajouter un emoji ne demande alors
+  -- aucune migration. Le client décide de ce qu'il sait afficher.
+  reaction    text    NOT NULL CHECK (reaction ~ '^[a-z][a-z0-9_]{0,23}$'),
   created_at  timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (message_id, user_number)
 );

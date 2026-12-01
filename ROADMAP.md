@@ -92,14 +92,19 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 |---|---|---|---|
 | **Nettoyage des notifications** | Cliquer sur une notification laissait les autres dans le centre, surtout sur iPhone. Le service worker ferme le lot quand `notificationclick` arrive, mais WebKit ne le livre pas toujours et `getNotifications()` peut y être vide. La page ferme désormais le lot à l'ouverture, au retour au premier plan et sur le message envoyé par le worker, avec des réessais (iOS expose la liste en retard) et un balayage périodique. | S | ✅ Livré |
 
+## Livré — Épingle et palette élargie (1er décembre 2026)
+
+| Tâche | Pourquoi | Effort | État |
+|---|---|---|---|
+| **Message épinglé** | Un message important (parcours du jour, consignes) reste en haut du fil, une seule épingle à la fois, n'importe qui peut l'épingler. La table `messages` garde **zéro politique UPDATE** : l'épingle passe par `pin_message(id)` (`SECURITY DEFINER`). | S/M | ✅ Livré |
+| **Palette de réactions élargie** | Plus de 130 emoji en cinq catégories, recherche sans accents et choix complet, ouverts par « Plus de réactions ». Les cinq réactions rapides restent sous la main ; cinq pastilles au maximum, puis « +N ». Le `CHECK` valide désormais un **format de clé**, plus une liste : ajouter un emoji ne demande plus de migration. Les `user_numbers` restent triés pour une liste stable au clic. | M | ✅ Livré |
+
 ## À faire ensuite
 
 ### Priorité 2 — confort et fiabilité
 
 | Idée | Détail | Effort |
 |---|---|---|
-| **Palette de réactions beaucoup plus large** | Aujourd'hui 5 emoji fixes (`like`, `love`, `laugh`, `run`, `fire`). Ouvrir un vrai choix, avec catégories et recherche si besoin. Deux contraintes à ne pas oublier : le `CHECK` de `message_reactions.reaction` doit être élargi par une migration (sinon l'insertion est refusée), et les pastilles doivent rester lisibles quand un message en accumule beaucoup. La clé primaire garde « une seule réaction par personne et par message ». | M |
-| **Message épinglé** | Un message important (parcours du jour, consignes) reste en haut du fil. | S/M |
 | **Ligue et badges** | S'appuyer sur les sorties déclarées (une par personne et par mercredi) pour un classement et des badges. À cadrer : critères (régularité, km, D+, série), périodes, égalités. | M |
 | **Tracé des sorties « autre »** | Aujourd'hui le GPX joint ne garde que les chiffres : `weekly_runs` n'a pas de colonne `points`. Stocker le tracé ouvrirait la carte des sorties passées, au prix d'une migration et de quelques dizaines de Ko par sortie. À décider quand la carte servira vraiment. | M |
 | **Annulation météo** | État « Sortie annulée » avec motif, visible sur Home et notifié aux personnes qui viennent. | M |
@@ -167,8 +172,10 @@ native, donc un autre projet que cette PWA.
   L'envoi automatique depuis le téléphone a été exploré puis retiré ; ne pas le
   reproposer sans une voie gratuite et simple.
 - Chat sur 30 jours glissants, envoi optimiste, non-lus, polling 5 s / 30 s.
-- Réactions à palette fixe et **liste des personnes ayant réagi** au clic sur
-  une pastille.
+- Réactions : **palette élargie** (plus de 130 emoji classés, recherche
+  sans accents) ouverte par « Plus de réactions » ; les cinq rapides restent
+  sous la main, et la **liste des personnes ayant réagi** s'ouvre au clic sur
+  une pastille. Cinq pastilles au maximum, puis « +N ».
 - Contraste du texte secondaire en `gray-500` (WCAG AA) sur les heures, aides
   et états d’envoi.
 - Pages secondaires (`Admin`, `Chat`, `ParcoursList`) chargées à la demande.

@@ -188,7 +188,7 @@ describe('dernière lecture', () => {
 })
 
 describe('réactions', () => {
-  it('résume les réactions dans l’ordre de la palette', () => {
+  it('résume les réactions, les plus nombreuses d’abord', () => {
     const reactions: MessageReaction[] = [
       { user_number: 1, reaction: 'fire' },
       { user_number: 2, reaction: 'like' },
@@ -212,6 +212,29 @@ describe('réactions', () => {
         mine: false,
         userNumbers: [1],
       },
+    ])
+  })
+
+  it('départage à nombre égal par ordre du catalogue', () => {
+    const reactions: MessageReaction[] = [
+      { user_number: 1, reaction: 'tada' },
+      { user_number: 2, reaction: 'smile' },
+    ]
+
+    expect(summarizeReactions(reactions, null).map((r) => r.key)).toEqual([
+      'smile',
+      'tada',
+    ])
+  })
+
+  it('ignore une clé inconnue du client au lieu de l’inventer', () => {
+    const reactions = [
+      { user_number: 1, reaction: 'like' },
+      { user_number: 2, reaction: 'emoji_du_futur' },
+    ] as unknown as MessageReaction[]
+
+    expect(summarizeReactions(reactions, null).map((r) => r.key)).toEqual([
+      'like',
     ])
   })
 
@@ -239,7 +262,7 @@ describe('réactions', () => {
     expect(summarizeReactions(reactions, null)[0].mine).toBe(false)
   })
 
-  it('expose une palette fixe de cinq emoji', () => {
+  it('expose une palette rapide de cinq emoji', () => {
     expect(REACTION_KEYS).toHaveLength(5)
     for (const key of REACTION_KEYS) {
       expect(REACTION_EMOJI[key]).toBeTruthy()

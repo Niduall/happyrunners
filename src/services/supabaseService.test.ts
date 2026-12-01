@@ -7,6 +7,7 @@ import {
   getWeekTallies,
   getWeekAttendances,
   getAllProfiles,
+  touchLastSeen,
   getProfilesWithPinStatus,
   resetUserPin,
   removeUserPin,
@@ -183,7 +184,7 @@ describe('getParcours — le tracé n’est pas dans la liste', () => {
 })
 
 describe('getAllProfiles — l’annuaire complet', () => {
-  it('ne lit que les trois colonnes d’identité', async () => {
+  it('ne lit que les colonnes d’identité et la dernière visite', async () => {
     mockProfiles.mockReturnValue([
       { user_number: 1, first_name: 'Ada', last_name: 'Lovelace' },
       { user_number: 2, first_name: 'Alan', last_name: 'Turing' },
@@ -191,7 +192,10 @@ describe('getAllProfiles — l’annuaire complet', () => {
 
     const list = await getAllProfiles()
 
-    expect(mockSelectColumns).toHaveBeenCalledWith('user_number,first_name,last_name')
+    // `last_seen_at` sert à masquer les profils dormants sur l'accueil.
+    expect(mockSelectColumns).toHaveBeenCalledWith(
+      'user_number,first_name,last_name,last_seen_at'
+    )
     expect(list).toEqual([
       { user_number: 1, first_name: 'Ada', last_name: 'Lovelace' },
       { user_number: 2, first_name: 'Alan', last_name: 'Turing' },
@@ -208,6 +212,25 @@ describe('getAllProfiles — l’annuaire complet', () => {
     mockProfiles.mockReturnValue(null)
 
     await expect(getAllProfiles()).resolves.toEqual([])
+  })
+})
+
+describe('touchLastSeen — trace de passage', () => {
+  it('écrit la date sans toucher à updated_at', async () => {
+    mockProfilesError.mockReturnValue(null)
+
+    await touchLastSeen(7)
+
+    const values = mockUpdateValues.mock.calls[0][0] as Record<string, unknown>
+    expect(Object.keys(values)).toEqual(['last_seen_at'])
+    expect(typeof values.last_seen_at).toBe('string')
+    expect(mockEq).toHaveBeenCalledWith('user_number', 7)
+  })
+
+  it('propage une panne d’écriture', async () => {
+    mockProfilesError.mockReturnValue(new Error('écriture refusée'))
+
+    await expect(touchLastSeen(7)).rejects.toThrow('écriture refusée')
   })
 })
 

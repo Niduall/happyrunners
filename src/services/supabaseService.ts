@@ -153,6 +153,22 @@ export async function updateUserProfile(
 }
 
 /**
+ * Horodate l'ouverture de l'app.
+ *
+ * Écrit `last_seen_at` sans toucher `updated_at` : ce n'est pas une
+ * modification du profil, seulement une trace de passage. Appelé au plus une
+ * fois par jour et par appareil (`src/services/lastSeen.ts`).
+ */
+export async function touchLastSeen(userNumber: number): Promise<void> {
+  const { error } = await supabase
+    .from('user_profiles')
+    .update({ last_seen_at: new Date().toISOString() })
+    .eq('user_number', userNumber)
+
+  if (error) throw error
+}
+
+/**
  * Récupère le profil d'une personne par son nom.
  * Sert à retrouver son user_number sur un nouvel appareil, puisque
  * l'identifiant technique n'est plus dérivé du nom.
@@ -182,7 +198,7 @@ export async function findProfileByName(
 async function fetchAllProfiles(): Promise<ProfileIdentity[]> {
   const { data, error } = await supabase
     .from('user_profiles')
-    .select('user_number,first_name,last_name')
+    .select('user_number,first_name,last_name,last_seen_at')
     .order('user_number')
 
   if (error) throw error

@@ -92,12 +92,13 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 |---|---|---|---|
 | **Nettoyage des notifications** | Cliquer sur une notification laissait les autres dans le centre, surtout sur iPhone. Le service worker ferme le lot quand `notificationclick` arrive, mais WebKit ne le livre pas toujours et `getNotifications()` peut y être vide. La page ferme désormais le lot à l'ouverture, au retour au premier plan et sur le message envoyé par le worker, avec des réessais (iOS expose la liste en retard) et un balayage périodique. | S | ✅ Livré |
 
-## Livré — Épingle et palette élargie (1er décembre 2026)
+## Livré — Épingle, palette et profils dormants (1er décembre 2026)
 
 | Tâche | Pourquoi | Effort | État |
 |---|---|---|---|
 | **Message épinglé** | Un message important (parcours du jour, consignes) reste en haut du fil, une seule épingle à la fois, n'importe qui peut l'épingler. La table `messages` garde **zéro politique UPDATE** : l'épingle passe par `pin_message(id)` (`SECURITY DEFINER`). | S/M | ✅ Livré |
 | **Palette de réactions élargie** | Plus de 130 emoji en cinq catégories, recherche sans accents et choix complet, ouverts par « Plus de réactions ». Les cinq réactions rapides restent sous la main ; cinq pastilles au maximum, puis « +N ». Le `CHECK` valide désormais un **format de clé**, plus une liste : ajouter un emoji ne demande plus de migration. Les `user_numbers` restent triés pour une liste stable au clic. | M | ✅ Livré |
+| **Accueil sans les profils dormants** | Les personnes sans ouverture de l'app depuis 4 semaines sortent des trois groupes du tableau « Qui vient ? ». La trace (`last_seen_at`) est écrite au plus une fois par jour et par appareil, avec ou sans PIN ; la personne connectée reste toujours visible. La migration reconstitue la dernière trace connue (messages, présences, votes, sorties). | S/M | ✅ Livré |
 
 ## À faire ensuite
 
@@ -190,7 +191,8 @@ native, donc un autre projet que cette PWA.
 - Météo Open-Meteo 16 jours, bandeau « autour de 12h30 ».
 - Sous-titre « Prévision à 12h30 » remonté à 16 px gris 700 : il porte
   l'information, il n'est plus un texte secondaire discret.
-- Présences, votes multi-parcours, tableau « Qui vient ? ».
+- Présences, votes multi-parcours, tableau « Qui vient ? » — les profils
+  sans ouverture depuis 4 semaines en sortent, la personne connectée reste.
 - Import GPX (XML et JSON Strava), carte Leaflet chargée à la demande.
 - Sauvegarde/restauration `backup.py`, CI lint + tests + build.
 

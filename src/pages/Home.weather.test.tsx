@@ -32,6 +32,7 @@ vi.mock('../services/supabaseService', () => ({
   castWeekVote: vi.fn(),
   deleteParcours: vi.fn(),
   addParcours: vi.fn(),
+  touchLastSeen: vi.fn().mockResolvedValue(undefined),
 }))
 
 const mockFetch = vi.mocked(fetchWeather)

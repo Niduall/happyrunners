@@ -152,14 +152,23 @@ export function Home() {
    * Une ligne par personne du groupe : présents, absents, et sans réponse.
    * Les choix de parcours ne sont lus que pour ceux qui viennent — un vote
    * résiduel d'un absent ne doit jamais apparaître ici.
+   *
+   * Les profils dormants (4 semaines sans ouverture) sortent du tableau ; la
+   * personne connectée reste toujours visible, même si son horodatage est en
+   * retard sur cet appareil.
    */
   const presenceRows = useMemo<PresenceRow[]>(
     () =>
-      mergePresenceRows(profiles, attendees, (userNumber) => {
-        const chosenId = choiceOf(userNumber)
-        return chosenId ? (parcoursById.get(chosenId)?.name ?? null) : null
-      }),
-    [profiles, attendees, choiceOf, parcoursById]
+      mergePresenceRows(
+        profiles,
+        attendees,
+        (userNumber) => {
+          const chosenId = choiceOf(userNumber)
+          return chosenId ? (parcoursById.get(chosenId)?.name ?? null) : null
+        },
+        { keep: user?.id ?? null }
+      ),
+    [profiles, attendees, choiceOf, parcoursById, user?.id]
   )
 
   /** Prévision du jour du run à 12h30 ; null si hors couverture API */

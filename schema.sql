@@ -32,6 +32,9 @@ CREATE TABLE IF NOT EXISTS user_profiles (
   last_name   text   NOT NULL,
   -- NULL = profil non protégé. Personne ne peut le réinitialiser.
   pin_hash    text,
+  -- Dernière ouverture de l'app, écrite au plus une fois par jour et par
+  -- appareil. Sert à masquer les profils dormants sur l'accueil (4 semaines).
+  last_seen_at timestamptz NOT NULL DEFAULT now(),
   created_at  timestamptz NOT NULL DEFAULT now(),
   updated_at  timestamptz NOT NULL DEFAULT now()
 );

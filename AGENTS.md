@@ -781,6 +781,18 @@ mardi. Ne pas le réintroduire.
   sans-réponse. Il ne liste jamais seulement ceux qui ont répondu : une
   personne silencieuse doit rester visible, sinon personne ne peut la relancer.
   La fusion vit dans `presenceRows.ts`, pas dans `Home`.
+- **Les profils dormants sortent du tableau** : plus de 4 semaines sans
+  ouverture (`ACTIVE_WINDOW_DAYS`), et la personne disparaît des trois groupes.
+  La trace est `user_profiles.last_seen_at`, écrite au plus **une fois par jour
+  et par appareil** à l'ouverture (`lastSeen.ts` → `touchLastSeen`), avec ou
+  sans PIN : un appareil de confiance ne redemande pas le PIN pendant 30 jours,
+  donc compter les saisies de PIN masquerait des gens actifs. La personne
+  connectée reste toujours visible (horodatage en retard possible), et un
+  profil sans horodatage — instantané hors ligne d'avant la migration — n'est
+  pas masqué. Une réponse sans profil connu reste affichée.
+  ⚠️ Au déploiement, `migrations/2026-12-01_derniere_visite.sql` reconstitue la
+  dernière trace (messages, présences, votes, sorties, réponses) ; un compte
+  sans aucune trace retombe sur sa date de création.
 - **Trois sections, deux présentations** : « Présents » en lignes (avatar
   coloré, nom, pastille du parcours) parce qu'ils ont quelque chose à montrer ;
   « Absents » et « N'ont pas répondu » en puces compactes (avatar gris, nom),
@@ -963,6 +975,9 @@ Fichiers à connaître (liste **non exhaustive** — `ls src/**/*.test.*` pour l
 | `src/services/gpxParser.test.ts` | XML/JSON GPX, distance, dénivelé, simplification, bounds |
 | `src/services/messages.test.ts` | fenêtre 30 j, validation, regroupement par jour, non-lus |
 | `src/services/reactions.test.ts` | catalogue : clés uniques au format de la base, catalogue ↔ emoji/libellés, recherche sans accents, ordre |
+| `src/services/reactionSummary.test.ts` | résumé des pastilles : nombre, égalités, clé inconnue, « la mienne », auteurs triés |
+| `src/services/lastSeen.test.ts` | trace de passage : une écriture par jour et par personne, stockage illisible ou plein |
+| `src/services/presenceRows.test.ts` | tableau de l'accueil : tout le groupe, profils dormants masqués, personne connectée gardée, réponse orpheline |
 | `src/components/ReactionPicker.test.tsx` | sélecteur : recherche, catégories, choix, Échap, focus rendu, saisie conservée pendant un rafraîchissement |
 | `src/hooks/useMessages.test.tsx` | polling, envoi optimiste, échec, purge, épingle optimiste, course polling/envoi |
 | `src/hooks/useUnreadMessages.test.tsx` | pastille : première visite, 30 s, retour d'onglet |
@@ -1140,6 +1155,13 @@ les scénarios tournent **uniquement sur la base de test** (`.env.test`).
     Appliquer `migrations/2026-12-01_reactions_elargies.sql` d’abord sur la
     base de test, vérifier, puis en prod, et seulement ensuite pousser. Les
     données existantes respectent déjà le nouveau format : aucune perte.
+7ad. **La dernière visite se migre avant l’interface** — `getAllProfiles`
+    sélectionne `last_seen_at`. Sans la colonne, l’annuaire de l’accueil ne
+    charge plus et le tableau retombe sur les seules réponses. Appliquer
+    `migrations/2026-12-01_derniere_visite.sql` d’abord sur la base de test,
+    vérifier, puis en prod, avant de pousser. La migration ajoute la colonne
+    **nullable**, la remplit depuis les traces, puis pose `DEFAULT now()` et
+    `NOT NULL` : l’inverse figerait toutes les lignes à `now()`.
 8. **`npm run lint` + `npm test` + `npm run build` obligatoires** avant de présenter un changement
 
 ## Known Issues

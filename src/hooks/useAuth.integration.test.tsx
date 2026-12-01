@@ -7,7 +7,9 @@ import {
   createUserProfile as createProfileInDb,
   updateUserProfile,
   findProfileByName,
+  touchLastSeen,
 } from '../services/supabaseService'
+import { shouldRecordVisit } from '../services/lastSeen'
 import { hashPin } from '../services/pin'
 import { isDeviceTrusted, trustDevice } from '../services/pinTrust'
 import { getUser } from '../services/storage'
@@ -17,6 +19,7 @@ vi.mock('../services/supabaseService', () => ({
   createUserProfile: vi.fn(),
   updateUserProfile: vi.fn(),
   findProfileByName: vi.fn(),
+  touchLastSeen: vi.fn().mockResolvedValue(undefined),
 }))
 
 const mockGetProfile = vi.mocked(getUserProfile)
@@ -735,5 +738,32 @@ describe('useAuth — user_number stable', () => {
       // Le user reste en mémoire : aucun appel réseau nécessaire
       expect(result.current.user?.id).toBe(1)
     })
+  })
+})
+
+describe('useAuth — trace de passage', () => {
+  it('écrit la visite une fois par jour et par appareil', async () => {
+    seedLocalUser(4, 'Ada', 'Lovelace')
+    mockGetProfile.mockResolvedValue(
+      profile({
+        user_number: 4,
+        first_name: 'Ada',
+        last_name: 'Lovelace',
+      }) as never
+    )
+
+    const first = renderHook(() => useAuth(), { wrapper })
+    await waitFor(() => expect(first.result.current.isAuthenticated).toBe(true))
+    await waitFor(() => expect(touchLastSeen).toHaveBeenCalledWith(4))
+    // Le repère n'est posé qu'après une écriture réussie.
+    await waitFor(() => expect(shouldRecordVisit(4)).toBe(false))
+
+    first.unmount()
+    vi.mocked(touchLastSeen).mockClear()
+
+    const second = renderHook(() => useAuth(), { wrapper })
+    await waitFor(() => expect(second.result.current.isAuthenticated).toBe(true))
+
+    expect(touchLastSeen).not.toHaveBeenCalled()
   })
 })

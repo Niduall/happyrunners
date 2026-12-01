@@ -94,6 +94,7 @@ export interface UserProfile {
   first_name: string
   last_name: string
   pin_hash: string | null
+  last_seen_at: string
   created_at: string
   updated_at: string
 }
@@ -102,8 +103,14 @@ export interface UserProfile {
  * Les trois champs d'identité d'un profil, en snake_case (forme base).
  * Utilisé partout où seuls le numéro et le nom sont nécessaires — évite de
  * réécrire la même forme à la main.
+ *
+ * `last_seen_at` est facultatif : un instantané hors ligne enregistré avant
+ * la migration n'a pas la colonne. Dans ce cas on ne masque personne.
  */
-export type ProfileIdentity = Pick<UserProfile, 'user_number' | 'first_name' | 'last_name'>
+export type ProfileIdentity = Pick<
+  UserProfile,
+  'user_number' | 'first_name' | 'last_name'
+> & { last_seen_at?: string }
 
 export interface UserProfileInsert {
   first_name: string

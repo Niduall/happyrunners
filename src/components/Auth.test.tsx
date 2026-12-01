@@ -17,6 +17,7 @@ vi.mock('../services/supabaseService', () => ({
   createUserProfile: vi.fn(),
   updateUserProfile: vi.fn(),
   findProfileByName: vi.fn(),
+  touchLastSeen: vi.fn().mockResolvedValue(undefined),
 }))
 
 const mockGetProfile = vi.mocked(getUserProfile)

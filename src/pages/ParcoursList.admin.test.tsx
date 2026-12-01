@@ -24,6 +24,7 @@ vi.mock('../services/supabaseService', () => ({
   getWeekAttendances: vi.fn(),
   setAttendance: vi.fn(),
   getRoster: vi.fn(),
+  touchLastSeen: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('../services/gpxParser', () => ({ parseGPX: vi.fn() }))

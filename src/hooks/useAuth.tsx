@@ -5,10 +5,12 @@ import {
   createUserProfile as createProfileInDb,
   updateUserProfile,
   findProfileByName,
+  touchLastSeen,
 } from '../services/supabaseService'
 import { hashPin } from '../services/pin'
 import { forgetDevice, isDeviceTrusted, trustDevice } from '../services/pinTrust'
 import { isAdminLockEnabled } from '../services/adminCode'
+import { recordVisit, shouldRecordVisit } from '../services/lastSeen'
 import type { ProfileIdentity, UserIdentity } from '../types'
 
 export type { User }
@@ -158,6 +160,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true
     }
   }, [connect, requestPin])
+
+  /**
+   * Trace de passage : au plus une écriture par jour et par appareil.
+   *
+   * Sert à masquer les profils dormants sur l'accueil. On n'écrit qu'après
+   * coup et sans bloquer l'interface ; un échec (hors ligne) sera retenté à
+   * la prochaine ouverture puisque le repère local n'est pas posé.
+   */
+  useEffect(() => {
+    if (mode !== 'authenticated' || !user) return
+
+    const userNumber = user.id
+    if (!shouldRecordVisit(userNumber)) return
+
+    void touchLastSeen(userNumber)
+      .then(() => recordVisit(userNumber))
+      .catch(() => {
+        // Hors ligne ou base indisponible : rien à signaler à la personne.
+      })
+  }, [mode, user])
 
   /**
    * Création ou reconnexion par nom.

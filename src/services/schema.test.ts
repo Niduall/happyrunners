@@ -11,6 +11,7 @@ import historyMigration from '../../migrations/2026-11-12_tache35_historique.sql
 import skipMigration from '../../migrations/2026-11-16_tache36_je_nai_pas_couru.sql?raw'
 import pinMigration from '../../migrations/2026-11-30_message_epingle.sql?raw'
 import wideReactionsMigration from '../../migrations/2026-12-01_reactions_elargies.sql?raw'
+import lastSeenMigration from '../../migrations/2026-12-01_derniere_visite.sql?raw'
 
 /**
  * schema.sql est la source de vérité de la structure de la base.
@@ -62,6 +63,16 @@ describe('schema.sql — structure', () => {
     const table = schema.indexOf('CREATE TABLE IF NOT EXISTS user_profiles')
     expect(seq).toBeGreaterThan(-1)
     expect(seq).toBeLessThan(table)
+  })
+
+  it('horodate la dernière visite, sans valeur nulle', () => {
+    const start = schema.indexOf('CREATE TABLE IF NOT EXISTS user_profiles')
+    const end = schema.indexOf(');', start)
+    const table = schema.slice(start, end)
+
+    expect(table).toMatch(
+      /last_seen_at timestamptz NOT NULL DEFAULT now\(\)/
+    )
   })
 
   it('ne déclare que les clés étrangères réellement présentes en prod', () => {
@@ -533,6 +544,44 @@ describe('migration 2026-12-01 (réactions élargies)', () => {
     )
     expect(wideReactionsMigration).toMatch(/^BEGIN;/m)
     expect(wideReactionsMigration.trimEnd().endsWith('COMMIT;')).toBe(true)
+  })
+})
+
+describe('migration 2026-12-01 (dernière visite)', () => {
+  it('ajoute la colonne et la remplit depuis les traces existantes', () => {
+    // La colonne est d'abord nullable : avec `DEFAULT now()` dès l'ajout,
+    // toutes les lignes vaudraient `now()` et les traces seraient perdues.
+    expect(lastSeenMigration).toMatch(
+      /ADD COLUMN IF NOT EXISTS last_seen_at timestamptz;/
+    )
+    expect(lastSeenMigration).toMatch(
+      /ALTER COLUMN last_seen_at SET DEFAULT now\(\)/
+    )
+    expect(lastSeenMigration).toMatch(
+      /ALTER COLUMN last_seen_at SET NOT NULL/
+    )
+    // Quatre semaines sans ouverture = profil masqué sur l'accueil.
+    for (const table of [
+      'messages',
+      'attendances',
+      'participations',
+      'weekly_runs',
+      'weekly_run_skips',
+    ]) {
+      expect(lastSeenMigration).toContain(`FROM ${table}`)
+    }
+    expect(lastSeenMigration).toMatch(/greatest\(/)
+    // Rejouable : on ne fait jamais reculer un horodatage déjà écrit.
+    expect(lastSeenMigration).toMatch(/coalesce\(p\.last_seen_at, p\.created_at\)/)
+  })
+
+  it('est rejouable et ne supprime aucune donnée', () => {
+    expect(lastSeenMigration).toMatch(/ADD COLUMN IF NOT EXISTS/)
+    expect(lastSeenMigration).not.toMatch(
+      /DELETE FROM|TRUNCATE|DROP TABLE|DROP COLUMN/
+    )
+    expect(lastSeenMigration).toMatch(/^BEGIN;/m)
+    expect(lastSeenMigration.trimEnd().endsWith('COMMIT;')).toBe(true)
   })
 })
 

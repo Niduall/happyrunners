@@ -8,6 +8,7 @@ import { fetchWeather } from '../services/weatherApi'
 vi.mock('../services/supabaseService', () => ({
   getUserProfile: vi.fn().mockResolvedValue(null),
   upsertUserProfile: vi.fn().mockResolvedValue(undefined),
+  touchLastSeen: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('../services/weatherApi', () => ({

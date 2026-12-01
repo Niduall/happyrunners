@@ -16,6 +16,7 @@ vi.mock('../services/supabaseService', () => ({
   getWeekTallies: vi.fn(),
   getWeekVotes: vi.fn(),
   castWeekVote: vi.fn(),
+  touchLastSeen: vi.fn().mockResolvedValue(undefined),
 }))
 
 const mockAttendances = vi.mocked(getWeekAttendances)

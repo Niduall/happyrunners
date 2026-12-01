@@ -47,6 +47,7 @@ vi.mock('../services/supabaseService', () => ({
   getParcours: vi.fn(),
   addParcours: vi.fn(),
   deleteParcours: vi.fn(),
+  touchLastSeen: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('../services/weatherApi', () => ({

@@ -92,3 +92,69 @@ describe('mergePresenceRows — tout le groupe dans le tableau', () => {
     ])
   })
 })
+
+describe('profils dormants', () => {
+  const NOW = new Date('2026-12-01T12:00:00.000Z')
+  const daysAgo = (days: number) =>
+    new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000).toISOString()
+
+  const seen = (
+    userNumber: number,
+    days: number | null
+  ): ProfileIdentity => ({
+    user_number: userNumber,
+    first_name: `P${userNumber}`,
+    last_name: 'X',
+    ...(days === null ? {} : { last_seen_at: daysAgo(days) }),
+  })
+
+  it('masque un profil vu il y a plus de quatre semaines, tous groupes confondus', () => {
+    const profiles = [seen(1, 40), seen(2, 40), seen(3, 40)]
+    const rows = mergePresenceRows(
+      profiles,
+      [attendee(1, 'going'), attendee(2, 'skip')],
+      () => null,
+      { now: NOW }
+    )
+
+    expect(rows).toEqual([])
+  })
+
+  it('garde un profil vu la veille et masque pile quatre semaines', () => {
+    const profiles = [seen(1, 27), seen(2, 28)]
+
+    expect(
+      mergePresenceRows(profiles, [], () => null, { now: NOW }).map(
+        (r) => r.userNumber
+      )
+    ).toEqual([1])
+  })
+
+  it('garde un profil sans horodatage (instantané hors ligne ancien)', () => {
+    const rows = mergePresenceRows([seen(1, null)], [], () => null, {
+      now: NOW,
+    })
+
+    expect(rows.map((r) => r.userNumber)).toEqual([1])
+  })
+
+  it('garde une réponse dont le profil est absent de l’annuaire', () => {
+    const rows = mergePresenceRows(
+      [seen(1, 90)],
+      [attendee(1, 'going'), attendee(42, 'skip', 'Nouveau', 'Membre')],
+      () => null,
+      { now: NOW }
+    )
+
+    expect(rows.map((r) => r.userNumber)).toEqual([42])
+  })
+
+  it('garde toujours la personne connectée, même dormante', () => {
+    const rows = mergePresenceRows([seen(1, 90), seen(2, 3)], [], () => null, {
+      now: NOW,
+      keep: 1,
+    })
+
+    expect(rows.map((r) => r.userNumber)).toEqual([1, 2])
+  })
+})

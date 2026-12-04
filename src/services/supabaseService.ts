@@ -570,6 +570,30 @@ export function getWeeklyRuns(weekKeys: string[]): Promise<WeeklyRun[]> {
 }
 
 /**
+ * Toutes les sorties déclarées, pour les badges de la ligue.
+ *
+ * Les badges cumulent tout l'historique (10/25/50 sorties, 100/500 km) : une
+ * fenêtre de douze semaines ne permettrait jamais d'y arriver. La table reste
+ * petite (une ligne par personne et par mercredi) ; la limite protège d'une
+ * lecture accidentellement énorme sans jamais couper un club réel.
+ */
+async function fetchAllWeeklyRuns(): Promise<WeeklyRun[]> {
+  const { data, error } = await supabase
+    .from('weekly_runs')
+    .select('*')
+    .order('week_key', { ascending: false })
+    .limit(5000)
+
+  if (error) throw error
+  return (data || []) as WeeklyRun[]
+}
+
+/** Toutes les sorties, servies depuis le cache quand l'appareil est hors ligne. */
+export function getAllWeeklyRuns(): Promise<WeeklyRun[]> {
+  return readThrough('runs:all', fetchAllWeeklyRuns)
+}
+
+/**
  * Déclare (ou corrige) la sortie réellement courue par une personne.
  *
  * Deux écritures, dans cet ordre :

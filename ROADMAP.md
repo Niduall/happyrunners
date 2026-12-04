@@ -1,6 +1,6 @@
 # Feuille de route — HappyRunners
 
-Dernière mise à jour : **30 novembre 2026**
+Dernière mise à jour : **4 décembre 2026**
 
 Cette feuille de route garde les idées d’amélioration et les fonctionnalités
 envisagées, avec leur priorité et leur coût. Elle ne remplace pas `AGENTS.md`
@@ -100,13 +100,18 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 | **Palette de réactions élargie** | 390 emoji en huit catégories (visages, cœurs, gestes, course, nourriture, nature, objets, fêtes), recherche sans accents et choix complet, ouverts par « Plus de réactions ». Les cinq réactions rapides restent sous la main ; cinq pastilles au maximum, puis « +N ». Le `CHECK` valide désormais un **format de clé**, plus une liste : ajouter un emoji ne demande plus de migration. Les `user_numbers` restent triés pour une liste stable au clic. | M | ✅ Livré |
 | **Accueil sans les profils dormants** | Les personnes sans ouverture de l'app depuis 4 semaines sortent des trois groupes du tableau « Qui vient ? ». La trace (`last_seen_at`) est écrite au plus une fois par jour et par appareil, avec ou sans PIN ; la personne connectée reste toujours visible. La migration reconstitue la dernière trace connue (messages, présences, votes, sorties). | S/M | ✅ Livré |
 
+## Livré — Ligue et badges (4 décembre 2026)
+
+| Tâche | Pourquoi | Effort | État |
+|---|---|---|---|
+| **Ligue et badges** | Page `/ligue` : classement sur les **12 derniers mercredis** ou sur l'**année civile**, par **régularité** (nombre de mercredis avec une sortie déclarée). Les ex æquo partagent le rang puis sont ordonnés par nom ; seuls les profils avec une sortie dans la fenêtre sont classés, les autres sont comptés. Sept badges cumulés sur tout l'historique : 10/25/50 sorties, 5/10 mercredis d'affilée, 100/500 km. Les distances inconnues ne comptent pas 0 km. Calcul pur dans `services/league.ts`, aucune migration, route à la demande depuis le menu du compte. | M | ✅ Livré |
+
 ## À faire ensuite
 
 ### Priorité 2 — confort et fiabilité
 
 | Idée | Détail | Effort |
 |---|---|---|
-| **Ligue et badges** | S'appuyer sur les sorties déclarées (une par personne et par mercredi) pour un classement et des badges. À cadrer : critères (régularité, km, D+, série), périodes, égalités. | M |
 | **Tracé des sorties « autre »** | Aujourd'hui le GPX joint ne garde que les chiffres : `weekly_runs` n'a pas de colonne `points`. Stocker le tracé ouvrirait la carte des sorties passées, au prix d'une migration et de quelques dizaines de Ko par sortie. À décider quand la carte servira vraiment. | M |
 | **Annulation météo** | État « Sortie annulée » avec motif, visible sur Home et notifié aux personnes qui viennent. | M |
 

@@ -23,6 +23,9 @@ const Admin = lazy(() =>
 const History = lazy(() =>
   import('./pages/History').then((module) => ({ default: module.History }))
 )
+const League = lazy(() =>
+  import('./pages/League').then((module) => ({ default: module.League }))
+)
 
 function PageLoader() {
   return (
@@ -56,6 +59,14 @@ function App() {
             element={
               <RequireUser>
                 <History />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/ligue"
+            element={
+              <RequireUser>
+                <League />
               </RequireUser>
             }
           />

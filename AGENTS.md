@@ -433,6 +433,38 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
   l'interface. `useHistory` interroge `weekly_runs` : sans la table, la page
   entière échoue. Test d'abord, prod ensuite.
 
+### Ligue et badges
+- **Le classement mesure la régularité, pas les kilomètres.** Il compte les
+  mercredis de la fenêtre où une sortie est déclarée. Une sortie « autre »
+  peut ne pas avoir de distance : classer aux km sous-classerait précisément
+  les personnes qui courent sans chiffres. Les km ne servent qu'aux badges.
+- **Deux fenêtres au choix** : les douze derniers mercredis (trimestre
+  glissant) ou l'année civile en cours (`yearWeekKeys`). Dans les deux cas,
+  **jamais la semaine courante** : avant le run du mercredi elle n'a pas eu
+  lieu, après 14h la cible a déjà basculé. `pastWeekKeys` fait ce calcul, la
+  ligue ne réimplémente pas de calendrier. Changer de période ne relit pas la
+  base : les données brutes sont chargées une fois, seul `buildLeague`
+  recalcule la fenêtre.
+- **Les ex æquo partagent le rang** (1, 1, 3), puis sont ordonnés par nom
+  affiché. Sans ce départage, l'ordre dépendrait du hasard de la base et
+  changerait d'un chargement à l'autre.
+- **Seuls les profils avec une sortie dans la fenêtre sont classés.** Une
+  liste de seize lignes à zéro n'apprend rien ; les autres sont comptés et
+  mentionnés sous le classement.
+- **Les badges cumulent tout l'historique**, pas la fenêtre : 10/25/50
+  sorties, 5/10 mercredis d'affilée, 100/500 km. Un badge ne disparaît pas
+  parce qu'on a manqué un mercredi depuis. La plus longue série est calculée
+  sur les clés de semaine (`weeksBetween`), pas sur des dates locales.
+- **Les distances inconnues ne comptent pas 0 km dans un badge** : elles sont
+  simplement absentes du cumul. Un badge kilométrique ne s'obtient jamais avec
+  des chiffres inventés.
+- **La ligue ne lit que `weekly_runs` et l'annuaire** (`getAllWeeklyRuns`,
+  `getAllProfiles`), via `readThrough`. Aucune écriture, aucune migration :
+  tout est déjà dans les instantanés pris à la déclaration.
+- **`/ligue` est une route à la demande**, accessible depuis le menu du
+  compte, comme l'historique. Le calcul vit dans `services/league.ts`
+  (fonction pure) et les tests n'ont besoin ni de Supabase ni d'horloge.
+
 ### Hors ligne (cache de lecture)
 - **La coquille est précachée, les données ne l'étaient pas.** Workbox sert
   `index.html` et les bundles sans réseau ; les lectures Supabase échouaient et

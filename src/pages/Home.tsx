@@ -396,20 +396,21 @@ export function Home() {
               ) : null}
             </div>
 
-            {/* 3. Parcours proposés — seulement après « Je viens ».
-                Le vote n'a de sens qu'une fois la présence confirmée ; avant,
-                afficher cinq cartes à « 0 personne » allongeait l'accueil et
-                contredisait le texte « Tu verras les choix dès que tu auras
-                répondu ». */}
-            {myStatus === 'going' && (
+            {/* 3. Parcours proposés — visibles sauf si « pas cette semaine ».
+                Les voir motive : on découvre les tracés et les votes avant de
+                s'engager. Tant que la présence n'est pas confirmée, le vote
+                reste verrouillé (les compteurs restent lisibles, aucun bouton
+                qui rejette un clic). */}
+            {myStatus !== 'skip' && (
               <div>
                 <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2 mb-1">
                   <MapPin className="w-5 h-5 text-gray-400" />
                   Parcours proposés
                 </h2>
                 <p className="text-sm text-gray-500 mb-3">
-                  Choisis le parcours qui te convient. Le plus plébiscité sera
-                  retenu.
+                  {myStatus === 'going'
+                    ? 'Choisis le parcours qui te convient. Le plus plébiscité sera retenu.'
+                    : 'Découvre les parcours et les votes. Dis que tu viens pour voter.'}
                 </p>
 
                 {votesError && (

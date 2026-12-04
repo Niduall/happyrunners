@@ -111,7 +111,7 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 | Tâche | Pourquoi | Effort | État |
 |---|---|---|---|
 | **« Qui vient ? » remonté** | Le tableau était à 1 547 px sur mobile, après la météo et cinq parcours. Il passe juste après le rappel de sortie : le groupe est ce qu'on vient chercher en ouvrant l'app. | S | ✅ Livré |
-| **Parcours après « Je viens »** | Les cinq cartes s'affichaient avant la réponse, à « 0 personne », alors que le texte annonçait « Tu verras les choix dès que tu auras répondu ». Elles n'apparaissent plus qu'une fois la présence confirmée. | S | ✅ Livré |
+| **Parcours visibles avant la réponse** | Les parcours et les votes restent affichés avant « Je viens » : les voir motive. Le bouton de vote n'apparaît qu'une fois la présence confirmée, et le sous-titre invite à répondre. | S | ✅ Livré |
 | **Historique allégé** | « Aucun parcours renseigné. » dans un cadre gris se répétait sur chaque semaine clôturée. Une ligne « Aucune sortie déclarée. » suffit ; le cadre reste uniquement sur la semaine encore ouverte, et le vote éventuel garde sa ligne. | S | ✅ Livré |
 | **Connexion mobile** | Prénom et Nom restent empilés sous 640 px, et la carte ne répète plus « HappyRunners » sous l'en-tête. | S | ✅ Livré |
 

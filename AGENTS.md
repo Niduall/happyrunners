@@ -819,10 +819,12 @@ mardi. Ne pas le réintroduire.
   la météo, puis les parcours. Le groupe passe avant la météo : c'est
   l'information qu'on vient chercher en ouvrant l'app. Ne pas redescendre le
   tableau en bas de page.
-- **Les parcours n'apparaissent qu'après « Je viens »** (`myStatus === 'going'`).
-  Avant la réponse, cinq cartes à « 0 personne » allongeaient l'accueil et
-  contredisaient le texte « Tu verras les choix dès que tu auras répondu ». Le
-  vote n'a de sens qu'une fois la présence confirmée.
+- **Les parcours restent visibles avant la réponse** (sauf « Pas cette
+  semaine »). Les voir motive : on découvre les tracés et les votes avant de
+  s'engager. Tant que la présence n'est pas confirmée, `voteLocked` garde les
+  noms et les compteurs mais retire le bouton de vote — on n'affiche pas une
+  action qui rejette un clic. Le sous-titre dit « Dis que tu viens pour
+  voter ». Ne pas remasquer la section : c'était une régression.
 - **L'écran de connexion n'a qu'un titre** : celui de l'en-tête. La carte ne
   répète pas « HappyRunners » avec une icône. Prénom et Nom s'empilent sur
   mobile (`grid-cols-1 sm:grid-cols-2`) : côte à côte, les deux champs

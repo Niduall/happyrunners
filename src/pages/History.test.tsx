@@ -159,6 +159,27 @@ describe('Historique — semaines passées', () => {
     expect(screen.getByText(/Alice \(vous\)/)).toBeInTheDocument()
   })
 
+  it('résume une semaine clôturée sans sortie en une ligne', async () => {
+    mockAttendances.mockResolvedValue([
+      {
+        weekKey: '2026-10-21',
+        userNumber: 2,
+        firstName: 'Bob',
+        lastName: 'Durand',
+        status: 'going',
+      },
+    ])
+    mockRuns.mockResolvedValue([])
+    mockVotes.mockResolvedValue([])
+
+    renderHistory()
+
+    expect(await screen.findByText('Mercredi 21 octobre')).toBeInTheDocument()
+    expect(screen.getByText('Aucune sortie déclarée.')).toBeInTheDocument()
+    // Seule la semaine encore ouverte garde le cadre et son bouton.
+    expect(screen.getAllByText('Aucun parcours renseigné.')).toHaveLength(1)
+  })
+
   it('compte les sorties, la série, les km et le dénivelé', async () => {
     mockRuns.mockResolvedValue([
       declaredRun({

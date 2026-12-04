@@ -311,6 +311,18 @@ export function Home() {
                 </div>
               )}
 
+            {/* 2. Qui vient ? Le groupe avant la météo et les parcours :
+                c'est l'information qu'on vient chercher en ouvrant l'app. */}
+            {presenceRows.length > 0 && (
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900 mb-3">Qui vient ?</h2>
+                <ParticipantsTable
+                  rows={presenceRows}
+                  currentUserNumber={user?.id}
+                />
+              </div>
+            )}
+
             {/* Installation puis notifications : la carte suit son rythme
                 (une semaine, trois refus) et disparaît une fois abonné. */}
             <PushAdoptionCard />
@@ -384,20 +396,20 @@ export function Home() {
               ) : null}
             </div>
 
-            {/* 2. Parcours proposés — visibles toujours sauf si absent.
-                Le vote reste verrouillé tant que la présence n'est pas
-                confirmée : on voit les parcours et les compteurs, mais on
-                ne peut pas peser dessus sans avoir dit qu'on vient. */}
-            {myStatus !== 'skip' && (
+            {/* 3. Parcours proposés — seulement après « Je viens ».
+                Le vote n'a de sens qu'une fois la présence confirmée ; avant,
+                afficher cinq cartes à « 0 personne » allongeait l'accueil et
+                contredisait le texte « Tu verras les choix dès que tu auras
+                répondu ». */}
+            {myStatus === 'going' && (
               <div>
                 <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2 mb-1">
                   <MapPin className="w-5 h-5 text-gray-400" />
                   Parcours proposés
                 </h2>
                 <p className="text-sm text-gray-500 mb-3">
-                  {myStatus === 'going'
-                    ? 'Choisis le parcours qui te convient. Le plus plébiscité sera retenu.'
-                    : 'Tu verras les choix dès que tu auras répondu ci-dessus.'}
+                  Choisis le parcours qui te convient. Le plus plébiscité sera
+                  retenu.
                 </p>
 
                 {votesError && (
@@ -458,17 +470,6 @@ export function Home() {
                     ))}
                   </div>
                 )}
-              </div>
-            )}
-
-            {/* 3. Qui vient ? */}
-            {presenceRows.length > 0 && (
-              <div>
-                <h2 className="text-lg font-semibold text-gray-900 mb-3">Qui vient ?</h2>
-                <ParticipantsTable
-                  rows={presenceRows}
-                  currentUserNumber={user?.id}
-                />
               </div>
             )}
           </>

@@ -814,6 +814,19 @@ mardi. Ne pas le réintroduire.
   au-dessus ou en dessous — ses trois en-têtes de groupe portent le compte
   (« Présents · 1 »). Ne jamais réintroduire une ligne « 1 présent · 10 en
   attente » : c'était le même chiffre, écrit deux fois.
+- **L'accueil va à l'essentiel dans cet ordre** : « Tu viens ? », le rappel de
+  la sortie passée, **« Qui vient ? »**, la carte d'installation/notifications,
+  la météo, puis les parcours. Le groupe passe avant la météo : c'est
+  l'information qu'on vient chercher en ouvrant l'app. Ne pas redescendre le
+  tableau en bas de page.
+- **Les parcours n'apparaissent qu'après « Je viens »** (`myStatus === 'going'`).
+  Avant la réponse, cinq cartes à « 0 personne » allongeaient l'accueil et
+  contredisaient le texte « Tu verras les choix dès que tu auras répondu ». Le
+  vote n'a de sens qu'une fois la présence confirmée.
+- **L'écran de connexion n'a qu'un titre** : celui de l'en-tête. La carte ne
+  répète pas « HappyRunners » avec une icône. Prénom et Nom s'empilent sur
+  mobile (`grid-cols-1 sm:grid-cols-2`) : côte à côte, les deux champs
+  devenaient trop étroits.
 - **Le tableau « Qui vient ? » montre tout le groupe** — présents, absents et
   sans-réponse. Il ne liste jamais seulement ceux qui ont répondu : une
   personne silencieuse doit rester visible, sinon personne ne peut la relancer.

@@ -106,6 +106,15 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 |---|---|---|---|
 | **Ligue et badges** | Page `/ligue` : classement sur les **12 derniers mercredis** ou sur l'**année civile**, par **régularité** (nombre de mercredis avec une sortie déclarée). Les ex æquo partagent le rang puis sont ordonnés par nom ; seuls les profils avec une sortie dans la fenêtre sont classés, les autres sont comptés. Sept badges cumulés sur tout l'historique : 10/25/50 sorties, 5/10 mercredis d'affilée, 100/500 km. Les distances inconnues ne comptent pas 0 km. Calcul pur dans `services/league.ts`, aucune migration, route à la demande depuis le menu du compte. | M | ✅ Livré |
 
+## Livré — Audit d'interface, lot rapide (4 décembre 2026)
+
+| Tâche | Pourquoi | Effort | État |
+|---|---|---|---|
+| **« Qui vient ? » remonté** | Le tableau était à 1 547 px sur mobile, après la météo et cinq parcours. Il passe juste après le rappel de sortie : le groupe est ce qu'on vient chercher en ouvrant l'app. | S | ✅ Livré |
+| **Parcours après « Je viens »** | Les cinq cartes s'affichaient avant la réponse, à « 0 personne », alors que le texte annonçait « Tu verras les choix dès que tu auras répondu ». Elles n'apparaissent plus qu'une fois la présence confirmée. | S | ✅ Livré |
+| **Historique allégé** | « Aucun parcours renseigné. » dans un cadre gris se répétait sur chaque semaine clôturée. Une ligne « Aucune sortie déclarée. » suffit ; le cadre reste uniquement sur la semaine encore ouverte, et le vote éventuel garde sa ligne. | S | ✅ Livré |
+| **Connexion mobile** | Prénom et Nom restent empilés sous 640 px, et la carte ne répète plus « HappyRunners » sous l'en-tête. | S | ✅ Livré |
+
 ## À faire ensuite
 
 ### Priorité 2 — confort et fiabilité
@@ -121,6 +130,7 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 |---|---|---|
 | **Covoiturage** | « Je peux emmener N personnes » / « Je cherche une place » pour la sortie de la semaine. | M |
 | **Export CSV de la saison** | Présences et parcours, pour le club. | S |
+| **Pastille « Nouveautés »** | Après un déploiement, une pastille discrète sur l'accueil (ou dans le menu) signale les nouveautés ; la liste des changements vit dans l'app et la pastille disparaît une fois lue. À cadrer : versionnage, contenu, mémorisation par appareil ou par personne. | S/M |
 | **Fusion des doublons de profil** | Console admin : repérer deux profils créés pour la même personne. Opération sensible (votes, réactions, présences à reporter). | M |
 
 ## Exploré plus tard — montres et plateformes

@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from 'react'
 import {
   Lock,
   User as UserIcon,
-  SportShoe,
   ArrowLeft,
   Eye,
   EyeOff,
@@ -340,13 +339,6 @@ export function LoginForm() {
   return (
     <Card className="w-full max-w-md mx-auto">
       <CardContent className="p-6">
-        <div className="flex items-center gap-3 mb-5">
-          <div className="w-11 h-11 bg-primary/10 rounded-full flex items-center justify-center shrink-0">
-            <SportShoe className="w-6 h-6 text-primary" />
-          </div>
-          <h3 className="text-xl font-semibold text-gray-900">HappyRunners</h3>
-        </div>
-
         <form onSubmit={handleIdentitySubmit} className="space-y-4">
           {error && (
             <div role="alert" className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
@@ -364,7 +356,7 @@ export function LoginForm() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="first-name" className="block text-sm font-medium text-gray-700 mb-1">
                 Prénom

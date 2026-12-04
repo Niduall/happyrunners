@@ -101,17 +101,33 @@ function WeekCard({
         </div>
 
         {nothingDeclared ? (
-          <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-            <p className="text-sm text-gray-600">
-              Aucun parcours renseigné.
-            </p>
-            {week.votedParcoursName && (
-              <p className="mt-0.5 text-xs text-gray-500">
-                Vote : {week.votedParcoursName} · {week.votedYes}{' '}
-                {week.votedYes > 1 ? 'votes' : 'vote'} « oui »
+          editable ? (
+            // Seule la semaine encore ouverte garde le cadre : c'est là qu'on
+            // vient déclarer sa sortie.
+            <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+              <p className="text-sm text-gray-600">
+                Aucun parcours renseigné.
               </p>
-            )}
-          </div>
+              {week.votedParcoursName && (
+                <p className="mt-0.5 text-xs text-gray-500">
+                  Vote : {week.votedParcoursName} · {week.votedYes}{' '}
+                  {week.votedYes > 1 ? 'votes' : 'vote'} « oui »
+                </p>
+              )}
+            </div>
+          ) : (
+            // Semaine clôturée : une ligne suffit, même quand un vote existe.
+            // Le cadre gris répété sur chaque carte noyait les vraies sorties.
+            <div>
+              <p className="text-sm text-gray-500">Aucune sortie déclarée.</p>
+              {week.votedParcoursName && (
+                <p className="mt-0.5 text-xs text-gray-500">
+                  Vote : {week.votedParcoursName} · {week.votedYes}{' '}
+                  {week.votedYes > 1 ? 'votes' : 'vote'} « oui »
+                </p>
+              )}
+            </div>
+          )
         ) : (
           <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200">
             {week.runs.map((run) => {

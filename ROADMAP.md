@@ -97,7 +97,7 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 | Tâche | Pourquoi | Effort | État |
 |---|---|---|---|
 | **Message épinglé** | Un message important (parcours du jour, consignes) reste en haut du fil, une seule épingle à la fois, n'importe qui peut l'épingler. La table `messages` garde **zéro politique UPDATE** : l'épingle passe par `pin_message(id)` (`SECURITY DEFINER`). | S/M | ✅ Livré |
-| **Palette de réactions élargie** | Plus de 130 emoji en cinq catégories, recherche sans accents et choix complet, ouverts par « Plus de réactions ». Les cinq réactions rapides restent sous la main ; cinq pastilles au maximum, puis « +N ». Le `CHECK` valide désormais un **format de clé**, plus une liste : ajouter un emoji ne demande plus de migration. Les `user_numbers` restent triés pour une liste stable au clic. | M | ✅ Livré |
+| **Palette de réactions élargie** | 390 emoji en huit catégories (visages, cœurs, gestes, course, nourriture, nature, objets, fêtes), recherche sans accents et choix complet, ouverts par « Plus de réactions ». Les cinq réactions rapides restent sous la main ; cinq pastilles au maximum, puis « +N ». Le `CHECK` valide désormais un **format de clé**, plus une liste : ajouter un emoji ne demande plus de migration. Les `user_numbers` restent triés pour une liste stable au clic. | M | ✅ Livré |
 | **Accueil sans les profils dormants** | Les personnes sans ouverture de l'app depuis 4 semaines sortent des trois groupes du tableau « Qui vient ? ». La trace (`last_seen_at`) est écrite au plus une fois par jour et par appareil, avec ou sans PIN ; la personne connectée reste toujours visible. La migration reconstitue la dernière trace connue (messages, présences, votes, sorties). | S/M | ✅ Livré |
 
 ## À faire ensuite
@@ -173,8 +173,8 @@ native, donc un autre projet que cette PWA.
   L'envoi automatique depuis le téléphone a été exploré puis retiré ; ne pas le
   reproposer sans une voie gratuite et simple.
 - Chat sur 30 jours glissants, envoi optimiste, non-lus, polling 5 s / 30 s.
-- Réactions : **palette élargie** (plus de 130 emoji classés, recherche
-  sans accents) ouverte par « Plus de réactions » ; les cinq rapides restent
+- Réactions : **palette raisonnée** (390 emoji classés en huit catégories,
+  recherche sans accents) ouverte par « Plus de réactions » ; les cinq rapides restent
   sous la main, et la **liste des personnes ayant réagi** s'ouvre au clic sur
   une pastille. Cinq pastilles au maximum, puis « +N ».
 - Contraste du texte secondaire en `gray-500` (WCAG AA) sur les heures, aides

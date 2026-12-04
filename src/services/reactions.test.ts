@@ -46,7 +46,12 @@ describe('catalogue de réactions', () => {
   it('garde un catalogue large, sans doublon visible', () => {
     // Un libellé ou un emoji en double donnerait deux boutons identiques dans
     // le sélecteur, impossibles à distinguer au lecteur d'écran.
-    expect(REACTION_CATALOG.length).toBeGreaterThanOrEqual(100)
+    //
+    // La borne haute n'est pas décorative : au-delà de 500, c'est une palette
+    // complète Unicode, avec les coûts de libellés, de rendu et de maintenance
+    // qu'on a choisi d'éviter.
+    expect(REACTION_CATALOG.length).toBeGreaterThanOrEqual(300)
+    expect(REACTION_CATALOG.length).toBeLessThanOrEqual(500)
 
     const labels = REACTION_CATALOG.map((entry) => entry.label)
     const emojis = REACTION_CATALOG.map((entry) => entry.emoji)
@@ -55,8 +60,18 @@ describe('catalogue de réactions', () => {
   })
 
   it('remplit chaque catégorie', () => {
+    expect(REACTION_CATEGORIES.map((entry) => entry.id)).toEqual([
+      'visage',
+      'coeur',
+      'geste',
+      'course',
+      'nourriture',
+      'nature',
+      'objet',
+      'fete',
+    ])
     for (const category of REACTION_CATEGORIES) {
-      expect(reactionsInCategory(category.id).length).toBeGreaterThan(0)
+      expect(reactionsInCategory(category.id).length).toBeGreaterThanOrEqual(20)
     }
   })
 
@@ -87,6 +102,14 @@ describe('recherche de réactions', () => {
 
   it('cherche aussi par clé', () => {
     expect(searchReactions('tada').map((entry) => entry.key)).toEqual(['tada'])
+  })
+
+  it('couvre les huit catégories', () => {
+    expect(searchReactions('pizza').map((entry) => entry.key)).toContain('pizza')
+    expect(searchReactions('chien').map((entry) => entry.key)).toContain('dog')
+    expect(searchReactions('voiture').map((entry) => entry.key)).toContain('car')
+    expect(searchReactions('drapeau').map((entry) => entry.key)).toContain('flag_fr')
+    expect(searchReactions('musique').map((entry) => entry.key)).toContain('music')
   })
 
   it('ne renvoie rien pour une requête inconnue', () => {

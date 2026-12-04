@@ -207,8 +207,13 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
   `message_reactions(message_id, user_number)` porte la règle ; réagir à
   nouveau remplace la ligne (upsert), réappuyer sur le même emoji la retire.
   Ne pas autoriser plusieurs emoji par personne sans changer la clé primaire.
-- **Le catalogue vit dans `src/services/reactions.ts`** : plus de 130 emoji,
-  un libellé français et des mots-clés par clé. `ReactionKey` en est
+- **Le catalogue vit dans `src/services/reactions.ts`** : 390 emoji en huit
+  catégories (visages, cœurs, gestes, course, nourriture, nature, objets,
+  fêtes), un libellé français et des mots-clés par clé. C'est une palette
+  **raisonnée**, pas tout Unicode : au-delà de ~500, il faudrait générer les
+  libellés CLDR, virtualiser la grille et maintenir le catalogue chaque année.
+  Une clé doit rester ≤ 24 caractères (`^[a-z][a-z0-9_]{0,23}$`) : c'est ce qui
+  permet d'ajouter un emoji sans migration. `ReactionKey` en est
   dérivé, donc ajouter un emoji = ajouter une entrée, rien d'autre à câbler.
   La palette rapide garde les cinq historiques (`like`, `love`, `laugh`, `run`,
   `fire`) ; « Plus de réactions » ouvre le sélecteur complet (recherche sans

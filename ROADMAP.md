@@ -136,14 +136,11 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 | Idée | Détail | Effort |
 |---|---|---|
 | **Tracé des sorties « autre »** | Aujourd'hui le GPX joint ne garde que les chiffres : `weekly_runs` n'a pas de colonne `points`. Stocker le tracé ouvrirait la carte des sorties passées, au prix d'une migration et de quelques dizaines de Ko par sortie. À décider quand la carte servira vraiment. | M |
-| **Annulation météo** | État « Sortie annulée » avec motif, visible sur Home et notifié aux personnes qui viennent. | M |
 
 ### Priorité 3 — selon le besoin réel
 
 | Idée | Détail | Effort |
 |---|---|---|
-| **Covoiturage** | « Je peux emmener N personnes » / « Je cherche une place » pour la sortie de la semaine. | M |
-| **Export CSV de la saison** | Présences et parcours, pour le club. | S |
 | **Fusion des doublons de profil** | Console admin : repérer deux profils créés pour la même personne. Opération sensible (votes, réactions, présences à reporter). | M |
 
 ## Exploré plus tard — montres et plateformes

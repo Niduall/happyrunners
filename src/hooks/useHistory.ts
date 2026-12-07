@@ -18,6 +18,7 @@ import {
 import { clearRunReminderDismissal } from '../services/runReminderDismissal'
 import { useTargetWednesday } from './useTargetWednesday'
 import type {
+  GPXPoint,
   ParcoursSummary,
   ProfileIdentity,
   WeeklyRunSource,
@@ -37,6 +38,11 @@ export interface RunChoice {
    * Absent = `manual`.
    */
   source?: WeeklyRunSource
+  /**
+   * Tracé simplifié d'une sortie « autre ». Omis = conserver le tracé déjà
+   * enregistré ; `[]` = l'effacer (passage à un parcours de la liste).
+   */
+  points?: GPXPoint[]
 }
 
 export function useHistory(userNumber: number | null) {
@@ -161,6 +167,7 @@ export function useHistory(userNumber: number | null) {
           parcoursName: choice.parcoursName,
           distanceKm: choice.distanceKm,
           elevationGainM: choice.elevationGainM,
+          points: choice.points,
           source: choice.source ?? 'manual',
         })
         // Une sortie déclarée annule « je n'ai pas couru » pour la semaine

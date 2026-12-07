@@ -84,6 +84,8 @@ export interface HistoryRun {
   source: WeeklyRunSource
   distanceKm: number | null
   elevationGainM: number | null
+  /** Un tracé est disponible : la carte se charge à l'ouverture. */
+  hasTrace: boolean
   declaredAt: string
 }
 
@@ -170,6 +172,7 @@ export function buildHistoryWeeks({
         source: run.source,
         distanceKm: run.distance_km,
         elevationGainM: run.elevation_gain_m,
+        hasTrace: run.has_trace === true,
         declaredAt: run.declared_at,
       }))
       .sort((a, b) => a.firstName.localeCompare(b.firstName, 'fr'))

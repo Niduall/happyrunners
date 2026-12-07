@@ -3,8 +3,13 @@ import { Upload } from 'lucide-react'
 import { Button } from './ui/Button'
 import { Input } from './ui/Input'
 import { parseGPX } from '../services/gpxParser'
+import { simplifyTrace } from '../services/trace'
 import type { RunChoice } from '../hooks/useHistory'
-import type { ParcoursSummary, WeeklyRunSource } from '../types/supabase'
+import type {
+  GPXPoint,
+  ParcoursSummary,
+  WeeklyRunSource,
+} from '../types/supabase'
 
 const OTHER = 'other'
 
@@ -13,16 +18,17 @@ const MAX_DISTANCE_KM = 500
 const MAX_ELEVATION_M = 20_000
 
 /**
- * Ce qu'un GPX apporte à une sortie « autre » : la distance et le D+.
- * Le tracé n'est pas conservé — la table n'a pas de colonne pour lui.
+ * Ce qu'un GPX apporte à une sortie « autre » : la distance, le D+ et le
+ * tracé simplifié.
  *
  * Les chiffres restent modifiables après l'import : le fichier pré-remplit
- * les champs, il ne les verrouille pas.
+ * les champs, il ne les verrouille pas. Le tracé, lui, reste celui du fichier.
  */
 interface ImportedRun {
   distanceKm: number
   elevationGainM: number | null
   name: string
+  points: GPXPoint[]
 }
 
 /**
@@ -178,7 +184,12 @@ export function DeclareRunModal({
           : Math.round(parsed.elevation_gain_m)
       setDistance(inputValue(distanceKm))
       setElevation(inputValue(elevationGainM))
-      setImported({ distanceKm, elevationGainM, name: file.name })
+      setImported({
+        distanceKm,
+        elevationGainM,
+        name: file.name,
+        points: simplifyTrace(parsed.points),
+      })
     } catch {
       setGpxError(
         hasNumbers
@@ -257,6 +268,10 @@ export function DeclareRunModal({
         distanceKm,
         elevationGainM,
         source: sourceFor(distanceKm, elevationGainM),
+        // Un nouveau fichier remplace le tracé. Sans fichier, une correction
+        // ne doit pas effacer celui déjà enregistré : `undefined` le laisse
+        // intact. Une nouvelle sortie sans GPX n'en a simplement pas.
+        points: imported ? imported.points : undefined,
       })
       if (!ok) setSubmitError('Enregistrement impossible. Réessaie.')
       return
@@ -272,6 +287,9 @@ export function DeclareRunModal({
       parcoursName: chosen.name,
       distanceKm: chosen.distance_km ?? null,
       elevationGainM: chosen.elevation_gain_m ?? null,
+      // Un parcours de la liste porte son propre tracé : un ancien tracé
+      // « autre » n'a plus de sens et serait trompeur.
+      points: [],
     })
     if (!ok) setSubmitError('Enregistrement impossible. Réessaie.')
   }
@@ -450,6 +468,8 @@ export function DeclareRunModal({
                   Chiffres lus dans{' '}
                   <span className="text-gray-500">{imported.name}</span> —
                   corrige-les si besoin.
+                  {imported.points.length > 0 &&
+                    ' Le tracé sera visible dans l’historique.'}
                 </p>
               ) : (
                 <p className="mt-2 text-xs text-gray-500">

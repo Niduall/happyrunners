@@ -279,8 +279,10 @@ CREATE TABLE IF NOT EXISTS notification_preferences (
 -- Une sortie « autre » a `parcours_id` NULL et son libellé libre dans
 -- `parcours_name`. Sa distance reste NULL : on ne compte que le connu.
 --
--- `source` prépare la preuve de tracé : `manual` aujourd'hui, `gpx` puis
--- `strava` quand elle existera. Aucune de ces sources n'est encore écrite.
+-- `source` dit d'où viennent les chiffres : `manual` pour une saisie ou un
+-- parcours de la liste, `gpx` quand un fichier a fourni la distance et le D+.
+-- `strava` reste à venir. Un GPX joint à une sortie « autre » laisse aussi son
+-- tracé simplifié dans `points`, affiché à la demande dans l'historique.
 CREATE TABLE IF NOT EXISTS weekly_runs (
   week_key          text    NOT NULL,
   user_number       integer NOT NULL
@@ -293,6 +295,17 @@ CREATE TABLE IF NOT EXISTS weekly_runs (
                       CHECK (distance_km IS NULL OR distance_km >= 0),
   elevation_gain_m  numeric
                       CHECK (elevation_gain_m IS NULL OR elevation_gain_m >= 0),
+  -- Tracé simplifié d'une sortie « autre » ([{lat,lng}, …]) ; [] = aucun.
+  -- Même format que `parcours.points`, borné à 2 000 points.
+  points            jsonb   NOT NULL DEFAULT '[]'::jsonb
+                      CHECK (
+                        jsonb_typeof(points) = 'array'
+                        AND jsonb_array_length(points) <= 2000
+                      ),
+  -- Calculé : les listes savent qu'un tracé existe sans transporter les
+  -- coordonnées (voir `WEEKLY_RUN_SUMMARY_COLUMNS`).
+  has_trace         boolean GENERATED ALWAYS AS
+                      (jsonb_array_length(points) > 0) STORED,
   declared_at       timestamptz NOT NULL DEFAULT now(),
   updated_at        timestamptz NOT NULL DEFAULT now(),
   -- Une seule sortie par personne et par semaine.

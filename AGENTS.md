@@ -84,9 +84,11 @@ npm run build      # 0 erreur TypeScript
 | `src/pages/Chat.tsx` | fil de discussion `/messages` : jours, auto-défilement, noms en double |
 | `src/pages/History.tsx` | historique `/historique` : 12 mercredis, stats personnelles, déclaration du parcours couru |
 | `src/services/history.ts` | logique pure de l'historique : semaines passées, sorties par personne, stats km/D+ |
+| `src/services/trace.ts` | simplification d'un tracé GPX (1 point/15 m, max 2 000) + relecture sûre |
 | `src/hooks/useHistory.ts` | chargement groupé des 12 semaines + `declare` |
 | `src/hooks/useLastRun.ts` | sortie encore déclarable pour le rappel de l'accueil + « je n'ai pas couru » |
 | `src/components/DeclareRunModal.tsx` | déclaration du parcours personnel (liste ou « autre ») |
+| `src/components/RunHistoryRow.tsx` | ligne de sortie déclarée, tracé déplié et chargé à la demande |
 | `src/components/ChatComposer.tsx` | saisie du chat (Entrée envoie, Maj+Entrée à la ligne) |
 | `src/components/ChatMessageBubble.tsx` | bulle, état d'envoi, suppression par l'auteur |
 | `src/components/BottomNav.tsx` | barre de navigation basse : Accueil, Historique, Ligue, Messages + pastille de non-lus |
@@ -401,8 +403,23 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
   chiffres viennent du fichier, `source = 'gpx'` ; dès qu'on les modifie, la
   sortie redevient `manual`. Corriger seulement le nom d'une sortie déjà
   importée garde `gpx` (la provenance est portée par `HistoryRun.source`).
-  Le tracé n'est **pas** conservé : `weekly_runs` n'a pas de colonne `points`,
-  et la carte des sorties passées demanderait une migration.
+- **Le tracé d'une sortie « autre » est conservé**, simplifié (un point tous
+  les 15 m, 2 000 au maximum) dans `weekly_runs.points`. Il ne remplace pas le
+  tracé d'un parcours de la liste : seul « Autre » en reçoit un.
+  `simplifyTrace` vit dans `services/trace.ts` et s'applique à l'import ; la
+  borne est aussi un `CHECK` en base. Corriger les chiffres sans nouveau
+  fichier **préserve** le tracé (`points` omis) ; passer à un parcours de la
+  liste l'**efface** (`points: []`), sinon la carte montrerait un autre
+  parcours que le nom affiché.
+- **Le tracé n'est pas dans les listes** : `WEEKLY_RUN_SUMMARY_COLUMNS` exclut
+  `points` et expose `has_trace` (colonne générée). L'historique affiche un
+  bouton « Voir le tracé » et télécharge les coordonnées par
+  `getWeeklyRunPoints` seulement à l'ouverture. Ne jamais remettre `points`
+  dans un `select('*')` : douze semaines de tracés pèsent plusieurs Mo.
+- **La carte d'une sortie se déplie dans la ligne** (`RunHistoryRow`) : la
+  ligne entière est le bouton (`aria-expanded`), le tracé se charge une fois
+  et reste en mémoire tant que la page est ouverte. Douze cartes ouvertes
+  d'office seraient illisibles ; replié par défaut, c'est un détail.
 - **Un fichier refusé ne casse rien** : remplacer un GPX valide par un fichier
   illisible garde les chiffres déjà saisis et le dit. Un GPX sans tracé laisse
   la distance à saisir — il ne bloque pas l'enregistrement, et le message dit
@@ -945,7 +962,7 @@ qui n'existait plus depuis la migration `user_number`.
 | `message_reactions` | `(message_id, user_number)` | **une seule réaction par personne** : la clé primaire le garantit |
 | `push_subscriptions` | `id` uuid, `endpoint` unique | un abonnement par appareil, supprimé avec le profil |
 | `notification_preferences` | `user_number` | un booléen par catégorie ; ligne absente = tout activé |
-| `weekly_runs` | `(week_key, user_number)` | sortie **réellement courue** par une personne ; nom, km et D+ figés |
+| `weekly_runs` | `(week_key, user_number)` | sortie **réellement courue** par une personne ; nom, km et D+ figés, tracé simplifié facultatif (`points`) |
 | `weekly_run_skips` | `(week_key, user_number)` | « je n'ai pas couru » : une réponse par **personne**, pas par appareil |
 
 ### Points non négociables
@@ -1219,6 +1236,11 @@ les scénarios tournent **uniquement sur la base de test** (`.env.test`).
     `migrations/2026-11-16_tache36_je_nai_pas_couru.sql` d'abord sur la base de
     test, puis en prod, et seulement ensuite pousser. Sans la table, le
     chargement du rappel échoue et la carte de l'accueil ne s'affiche plus.
+7z. **Le tracé des sorties se migre avant l'interface** — les listes
+    sélectionnent `weekly_runs.has_trace` ; sans la colonne, l'historique et la
+    ligue échouent. Appliquer
+    `migrations/2026-12-07_traces_sorties.sql` d'abord sur la base de test,
+    puis en prod, et seulement ensuite pousser.
 7y. **Le hors ligne ne rejoue aucune écriture** — `readThrough` ne sert que
     des lectures ; répondre, voter, déclarer ou envoyer un message hors ligne
     échoue et l'interface le dit. Ne pas transformer le cache en file d'attente

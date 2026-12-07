@@ -129,19 +129,20 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 | **Météo repliable** | La carte prenait ~354 px pour des informations consultatives. Température, condition, ressenti et pluie restent sur une ligne (~114 px) ; heures, vent, rafales et humidité se déplient derrière « Détails météo ». | S | ✅ Livré |
 | **Pastille « Nouveautés »** | Un bandeau discret en haut de l'accueil annonce le dernier déploiement. La liste des changements vit dans l'app (`config/whatsNew.ts`) ; la version est la date du déploiement, et la lecture est mémorisée **par appareil** (`localStorage`). Ouvrir le bandeau le marque comme lu. Aucune migration. | S | ✅ Livré |
 
+## Livré — Tracé des sorties (7 décembre 2026)
+
+| Tâche | Pourquoi | Effort | État |
+|---|---|---|---|
+| **Tracé d'une sortie « autre »** | Un GPX joint ne gardait que la distance et le D+ : le tracé était lu puis jeté. Il est maintenant conservé, simplifié (un point tous les 15 m, 2 000 au maximum) dans `weekly_runs.points`. L'historique déplie la carte depuis la ligne, qui charge les coordonnées seulement à l'ouverture ; les listes ne portent que `has_trace`. Corriger les chiffres préserve le tracé, passer à un parcours de la liste l'efface. Migration appliquée d'abord sur la base de test. | M | ✅ Livré |
+
 ## À faire ensuite
-
-### Priorité 2 — confort et fiabilité
-
-| Idée | Détail | Effort |
-|---|---|---|
-| **Tracé des sorties « autre »** | Aujourd'hui le GPX joint ne garde que les chiffres : `weekly_runs` n'a pas de colonne `points`. Stocker le tracé ouvrirait la carte des sorties passées, au prix d'une migration et de quelques dizaines de Ko par sortie. À décider quand la carte servira vraiment. | M |
 
 ### Priorité 3 — selon le besoin réel
 
 | Idée | Détail | Effort |
 |---|---|---|
 | **Fusion des doublons de profil** | Console admin : repérer deux profils créés pour la même personne. Opération sensible (votes, réactions, présences à reporter). | M |
+| **GIF dans les messages** | Un bouton dans le composeur pour envoyer un GIF. Deux pistes : picker Tenor/Giphy (URL stockée, choix large, clé publique et requête tierce) ou petite bibliothèque de GIFs servie par l'app (zéro dépendance, choix fermé). Dans les deux cas : migration (`gif_url`, corps vide autorisé), rendu borné dans la bulle, tests d'envoi et de suppression. | S/M |
 
 ## Exploré plus tard — montres et plateformes
 

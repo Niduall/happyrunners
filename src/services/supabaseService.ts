@@ -3,6 +3,7 @@ import { readThrough } from './offlineCache'
 import { goingSet, summarizeVotes } from './voteTallies'
 import { normalizeMessageBody, type ReplyTarget } from './messages'
 import { hashPin } from './pin'
+import { parseTrace } from './trace'
 import type {
   Parcours,
   ParcoursSummary,
@@ -36,6 +37,16 @@ export type { AttendanceStatus }
  */
 const PARCOURS_SUMMARY_COLUMNS =
   'id, name, description, distance_km, elevation_gain_m, created_by, created_at, updated_at'
+
+/**
+ * Colonnes des sorties pour les listes : tout sauf `points`.
+ * Un tracé simplifié pèse ~20 Ko ; le charger pour douze semaines ou pour
+ * toute la ligue ferait passer une liste de quelques dizaines de Ko à
+ * plusieurs mégaoctets. `has_trace` dit seulement qu'une carte existe, et
+ * `getWeeklyRunPoints` va la chercher à l'ouverture.
+ */
+const WEEKLY_RUN_SUMMARY_COLUMNS =
+  'week_key, user_number, parcours_id, parcours_name, source, distance_km, elevation_gain_m, declared_at, updated_at, has_trace'
 
 async function fetchParcours(): Promise<ParcoursSummary[]> {
   const { data, error } = await supabase
@@ -556,7 +567,7 @@ async function fetchWeeklyRuns(weekKeys: string[]): Promise<WeeklyRun[]> {
 
   const { data, error } = await supabase
     .from('weekly_runs')
-    .select('*')
+    .select(WEEKLY_RUN_SUMMARY_COLUMNS)
     .in('week_key', weekKeys)
 
   if (error) throw error
@@ -570,6 +581,27 @@ export function getWeeklyRuns(weekKeys: string[]): Promise<WeeklyRun[]> {
 }
 
 /**
+ * Charge le tracé d'une sortie déclarée, à la demande.
+ *
+ * La liste ne le contient pas : seule la personne qui ouvre la carte paie le
+ * téléchargement. Un tracé absent ou illisible renvoie `[]`.
+ */
+export async function getWeeklyRunPoints(params: {
+  weekKey: string
+  userNumber: number
+}): Promise<GPXPoint[]> {
+  const { data, error } = await supabase
+    .from('weekly_runs')
+    .select('points')
+    .eq('week_key', params.weekKey)
+    .eq('user_number', params.userNumber)
+    .maybeSingle()
+
+  if (error) throw error
+  return parseTrace((data as { points?: unknown } | null)?.points)
+}
+
+/**
  * Toutes les sorties déclarées, pour les badges de la ligue.
  *
  * Les badges cumulent tout l'historique (10/25/50 sorties, 100/500 km) : une
@@ -580,7 +612,7 @@ export function getWeeklyRuns(weekKeys: string[]): Promise<WeeklyRun[]> {
 async function fetchAllWeeklyRuns(): Promise<WeeklyRun[]> {
   const { data, error } = await supabase
     .from('weekly_runs')
-    .select('*')
+    .select(WEEKLY_RUN_SUMMARY_COLUMNS)
     .order('week_key', { ascending: false })
     .limit(5000)
 
@@ -619,6 +651,11 @@ export async function declareWeeklyRun(params: {
    * et le D+ sont lus dans un fichier joint à une sortie « autre ».
    */
   source?: WeeklyRunSource
+  /**
+   * Tracé simplifié d'une sortie « autre ». Omis = on ne touche pas au tracé
+   * déjà enregistré (on corrige seulement les chiffres) ; `[]` = on l'efface.
+   */
+  points?: GPXPoint[]
 }): Promise<void> {
   await setAttendance({
     weekKey: params.weekKey,
@@ -626,18 +663,20 @@ export async function declareWeeklyRun(params: {
     status: 'going',
   })
 
-  const { error } = await supabase.from('weekly_runs').upsert(
-    {
-      week_key: params.weekKey,
-      user_number: params.userNumber,
-      parcours_id: params.parcoursId,
-      parcours_name: params.parcoursName,
-      source: params.source ?? 'manual',
-      distance_km: params.distanceKm ?? null,
-      elevation_gain_m: params.elevationGainM ?? null,
-    } as WeeklyRunInsert,
-    { onConflict: 'week_key,user_number' }
-  )
+  const payload: WeeklyRunInsert = {
+    week_key: params.weekKey,
+    user_number: params.userNumber,
+    parcours_id: params.parcoursId,
+    parcours_name: params.parcoursName,
+    source: params.source ?? 'manual',
+    distance_km: params.distanceKm ?? null,
+    elevation_gain_m: params.elevationGainM ?? null,
+  }
+  if (params.points !== undefined) payload.points = params.points
+
+  const { error } = await supabase.from('weekly_runs').upsert(payload, {
+    onConflict: 'week_key,user_number',
+  })
 
   if (error) throw error
 }

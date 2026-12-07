@@ -5,6 +5,7 @@ import { Button } from '../components/ui/Button'
 import { Card, CardContent } from '../components/ui/Card'
 import { DeclareRunModal } from '../components/DeclareRunModal'
 import { OfflineBanner } from '../components/OfflineBanner'
+import { RunHistoryRow } from '../components/RunHistoryRow'
 import { useAuth } from '../hooks/useAuth'
 import { HISTORY_WEEKS, useHistory, type RunChoice } from '../hooks/useHistory'
 import { cn } from '../lib/utils'
@@ -130,28 +131,14 @@ function WeekCard({
           )
         ) : (
           <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200">
-            {week.runs.map((run) => {
-              const isMe = run.userNumber === userNumber
-              return (
-                <li
-                  key={run.userNumber}
-                  className="flex items-baseline justify-between gap-3 px-3 py-2"
-                >
-                  <span className="min-w-0 text-sm text-gray-600">
-                    {run.firstName}
-                    {isMe && ' (vous)'}
-                  </span>
-                  <span className="min-w-0 text-right text-sm font-medium text-gray-900">
-                    {run.parcoursName}
-                    {run.distanceKm != null && (
-                      <span className="ml-2 font-normal text-xs text-gray-500">
-                        {formatKm(run.distanceKm)}
-                      </span>
-                    )}
-                  </span>
-                </li>
-              )
-            })}
+            {week.runs.map((run) => (
+              <RunHistoryRow
+                key={run.userNumber}
+                run={run}
+                weekKey={week.weekKey}
+                userNumber={userNumber}
+              />
+            ))}
           </ul>
         )}
 

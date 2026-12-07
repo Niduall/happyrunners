@@ -456,6 +456,7 @@ describe('Historique — déclaration du parcours', () => {
         distanceKm: 8,
         elevationGainM: 100,
         source: 'manual',
+        points: [],
       })
     )
   })

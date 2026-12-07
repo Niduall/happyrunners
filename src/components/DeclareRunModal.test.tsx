@@ -85,6 +85,9 @@ describe('DeclareRunModal — chiffres d’une sortie « autre »', () => {
     expect(await screen.findByLabelText('Distance (km)')).toHaveValue('1,11')
     expect(screen.getByLabelText('Dénivelé (m)')).toHaveValue('0')
     expect(screen.getByText(/Chiffres lus dans/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Le tracé sera visible dans l’historique/)
+    ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
 
@@ -95,6 +98,10 @@ describe('DeclareRunModal — chiffres d’une sortie « autre »', () => {
       distanceKm: expect.closeTo(1.11, 2),
       elevationGainM: 0,
       source: 'gpx',
+      points: [
+        { lat: 48.8566, lng: 2.3522 },
+        { lat: 48.8666, lng: 2.3522 },
+      ],
     })
   })
 
@@ -186,6 +193,53 @@ describe('DeclareRunModal — chiffres d’une sortie « autre »', () => {
     })
   })
 
+  it('garde le tracé existant quand on corrige seulement les chiffres', async () => {
+    const user = userEvent.setup()
+    const { onDeclare } = renderModal(
+      target({
+        myRun: {
+          parcoursId: null,
+          parcoursName: 'Boucle du parc',
+          source: 'gpx',
+          distanceKm: 8.4,
+          elevationGainM: 120,
+        },
+      })
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    await waitFor(() => expect(onDeclare).toHaveBeenCalled())
+    // Omis dans l'appel : la base conserve le tracé déjà enregistré.
+    expect(onDeclare.mock.calls[0][0].points).toBeUndefined()
+  })
+
+  it('efface l’ancien tracé en passant à un parcours de la liste', async () => {
+    const user = userEvent.setup()
+    const { onDeclare } = renderModal(
+      target({
+        myRun: {
+          parcoursId: null,
+          parcoursName: 'Boucle du parc',
+          source: 'gpx',
+          distanceKm: 8.4,
+          elevationGainM: 120,
+        },
+      })
+    )
+
+    await user.click(screen.getByRole('radio', { name: /Bords de Marne/ }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    await waitFor(() => expect(onDeclare).toHaveBeenCalled())
+    expect(onDeclare).toHaveBeenCalledWith(
+      expect.objectContaining({
+        parcoursId: 'p1',
+        points: [],
+      })
+    )
+  })
+
   it('accepte une distance et un D+ saisis à la main, sans GPX', async () => {
     const user = userEvent.setup()
     const { onDeclare } = renderModal()
@@ -228,6 +282,10 @@ describe('DeclareRunModal — chiffres d’une sortie « autre »', () => {
       distanceKm: 2.5,
       elevationGainM: 0,
       source: 'manual',
+      points: [
+        { lat: 48.8566, lng: 2.3522 },
+        { lat: 48.8666, lng: 2.3522 },
+      ],
     })
   })
 

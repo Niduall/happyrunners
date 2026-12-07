@@ -19,6 +19,7 @@ import {
   getHistoryAttendances,
   getHistoryVotes,
   getWeeklyRuns,
+  getWeeklyRunPoints,
   declareWeeklyRun,
   deleteWeeklyRun,
   getWeeklyRunSkip,
@@ -692,6 +693,29 @@ describe('historique — lectures groupées', () => {
   })
 })
 
+describe('getWeeklyRunPoints — tracé à la demande', () => {
+  it('relit et nettoie le tracé enregistré', async () => {
+    mockMaybeSingle.mockReturnValue({
+      points: [
+        { lat: 48.6, lng: 6.1 },
+        { lat: 'invalide', lng: 6.2 },
+      ],
+    })
+
+    await expect(
+      getWeeklyRunPoints({ weekKey: '2026-11-04', userNumber: 1 })
+    ).resolves.toEqual([{ lat: 48.6, lng: 6.1 }])
+  })
+
+  it('renvoie un tableau vide quand le tracé manque', async () => {
+    mockMaybeSingle.mockReturnValue(null)
+
+    await expect(
+      getWeeklyRunPoints({ weekKey: '2026-11-04', userNumber: 1 })
+    ).resolves.toEqual([])
+  })
+})
+
 describe('declareWeeklyRun', () => {
   it('remet la présence à « going » puis écrit la sortie', async () => {
     await declareWeeklyRun({
@@ -762,6 +786,39 @@ describe('declareWeeklyRun', () => {
         source: 'gpx',
       })
     )
+  })
+
+  it('joint le tracé simplifié quand un GPX a été lu', async () => {
+    const points = [
+      { lat: 48.6, lng: 6.1 },
+      { lat: 48.7, lng: 6.2 },
+    ]
+
+    await declareWeeklyRun({
+      weekKey: '2026-11-04',
+      userNumber: 3,
+      parcoursId: null,
+      parcoursName: 'Boucle du parc',
+      distanceKm: 12.6,
+      elevationGainM: 210,
+      source: 'gpx',
+      points,
+    })
+
+    expect(mockUpsertValues.mock.calls[1][0]).toMatchObject({ points })
+  })
+
+  it('ne touche pas au tracé existant quand `points` est omis', async () => {
+    await declareWeeklyRun({
+      weekKey: '2026-11-04',
+      userNumber: 3,
+      parcoursId: null,
+      parcoursName: 'Boucle du parc',
+    })
+
+    // Omettre la colonne préserve le tracé déjà enregistré ; envoyer `[]`
+    // l'effacerait. La distinction compte pour une simple correction.
+    expect(mockUpsertValues.mock.calls[1][0]).not.toHaveProperty('points')
   })
 
   it('propage une erreur d’enregistrement', async () => {

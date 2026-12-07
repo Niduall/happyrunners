@@ -213,6 +213,13 @@ export interface WeeklyRun {
   source: WeeklyRunSource
   distance_km: number | null
   elevation_gain_m: number | null
+  /**
+   * Tracé simplifié de la sortie. Absent des listes (historique, ligue) :
+   * il se charge à la demande, comme `parcours.points`.
+   */
+  points?: GPXPoint[]
+  /** Calculé en base : `points` n'est pas vide. Présent dans les listes. */
+  has_trace?: boolean
   declared_at: string
   updated_at: string
 }
@@ -225,6 +232,11 @@ export interface WeeklyRunInsert {
   source?: WeeklyRunSource
   distance_km?: number | null
   elevation_gain_m?: number | null
+  /**
+   * Omis = ne touche pas au tracé existant (correction des chiffres).
+   * `[]` = efface le tracé (passage à un parcours de la liste).
+   */
+  points?: GPXPoint[]
 }
 
 /**

@@ -144,6 +144,7 @@ describe('buildHistoryWeeks', () => {
         source: 'manual',
         distanceKm: 8.4,
         elevationGainM: 120,
+        hasTrace: false,
         declaredAt: '2026-10-28T18:30:00Z',
       },
       {
@@ -155,10 +156,27 @@ describe('buildHistoryWeeks', () => {
         source: 'manual',
         distanceKm: 8.4,
         elevationGainM: 120,
+        hasTrace: false,
         declaredAt: '2026-10-28T18:30:00Z',
       },
     ])
     expect(weeks[0].myRun?.parcoursName).toBe('Bords de Marne')
+  })
+
+  it('signale un tracé disponible sans transporter ses points', () => {
+    const weeks = buildHistoryWeeks({
+      weekKeys: ['2026-10-28'],
+      attendances: [attendance('2026-10-28', ALICE)],
+      votes: [],
+      runs: [run({ has_trace: true })],
+      parcours: [parcours('p1', 'Bords de Marne')],
+      profiles: PROFILES,
+      userNumber: 1,
+    })
+
+    expect(weeks[0].runs[0].hasTrace).toBe(true)
+    // Les coordonnées restent en base : la liste ne les porte pas.
+    expect(weeks[0].runs[0]).not.toHaveProperty('points')
   })
 
   it('sépare le parcours voté (indice) de ce qui a été couru', () => {
@@ -302,6 +320,7 @@ describe('computeHistoryStats', () => {
     source: 'manual' as const,
     distanceKm: km,
     elevationGainM: dplus,
+    hasTrace: false,
     declaredAt: '2026-10-28T18:30:00Z',
   })
 

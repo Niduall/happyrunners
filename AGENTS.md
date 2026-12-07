@@ -76,7 +76,9 @@ npm run build      # 0 erreur TypeScript
 | `src/services/weatherCode.ts` | Codes WMO → emoji |
 | `src/components/Auth.tsx` | `LoginForm` |
 | `src/components/UserMenu.tsx` | menu du profil : nom, sécurité (PIN), déconnexion |
-| `src/components/ParcoursVoteCard.tsx` | Carte parcours + 1 bouton de vote |
+| `src/components/ParcoursVoteRow.tsx` | Parcours en une ligne : sélection d'un tap, votes, tracé à la demande |
+| `src/components/WeatherCard.tsx` | Météo du run ; `collapsible` replie heures et vent derrière « Détails » |
+| `src/components/WhatsNew.tsx` | Bandeau « Nouveautés » de l'accueil, une fois par appareil |
 | `src/components/LazyMapView.tsx` | carte Leaflet chargée à la demande — **importer ce composant, pas `MapView`** |
 | `src/components/ParticipantsTable.tsx` | Tout le groupe : présents en lignes (avec parcours), sans-réponse et absents en puces |
 | `src/pages/Chat.tsx` | fil de discussion `/messages` : jours, auto-défilement, noms en double |
@@ -814,17 +816,33 @@ mardi. Ne pas le réintroduire.
   au-dessus ou en dessous — ses trois en-têtes de groupe portent le compte
   (« Présents · 1 »). Ne jamais réintroduire une ligne « 1 présent · 10 en
   attente » : c'était le même chiffre, écrit deux fois.
-- **L'accueil va à l'essentiel dans cet ordre** : « Tu viens ? », le rappel de
-  la sortie passée, **« Qui vient ? »**, la carte d'installation/notifications,
-  la météo, puis les parcours. Le groupe passe avant la météo : c'est
-  l'information qu'on vient chercher en ouvrant l'app. Ne pas redescendre le
-  tableau en bas de page.
+- **L'accueil va à l'essentiel dans cet ordre** : le bandeau **Nouveautés**
+  (une fois par déploiement), « Tu viens ? », le rappel de la sortie passée,
+  **« Qui vient ? »**, la carte d'installation/notifications, la météo, puis les
+  parcours. Le groupe passe avant la météo : c'est l'information qu'on vient
+  chercher en ouvrant l'app. Ne pas redescendre le tableau en bas de page.
 - **Les parcours restent visibles avant la réponse** (sauf « Pas cette
   semaine »). Les voir motive : on découvre les tracés et les votes avant de
   s'engager. Tant que la présence n'est pas confirmée, `voteLocked` garde les
   noms et les compteurs mais retire le bouton de vote — on n'affiche pas une
   action qui rejette un clic. Le sous-titre dit « Dis que tu viens pour
   voter ». Ne pas remasquer la section : c'était une régression.
+- **Un parcours tient sur une ligne** (`ParcoursVoteRow`) : nom, distance, D+ et
+  votes, plus le bouton de tracé. La ligne entière se sélectionne ; le tracé est
+  un bouton séparé (un bouton ne peut pas en contenir un autre) et se charge à
+  l'ouverture. Cinq cartes pleine largeur prenaient ~730 px, la liste en prend
+  ~355. Ne pas revenir à une carte par parcours.
+- **La météo est repliée par défaut sur l'accueil** (`collapsible`) :
+  température, condition, ressenti et pluie restent visibles ; les heures, le
+  vent, les rafales et l'humidité se déplient derrière « Détails météo ». Le
+  bouton a un libellé explicite (`aria-expanded`, `aria-controls`), jamais une
+  simple icône muette.
+- **Les nouveautés vivent dans l'app** (`config/whatsNew.ts`) : une entrée dit
+  ce que la personne peut faire, pas l'implémentation. `WHATS_NEW_VERSION` est
+  la date du déploiement ; la changer fait réapparaître le bandeau **une fois
+  par appareil** (`localStorage`), sans migration. Ouvrir le bandeau le marque
+  comme lu. Ne pas le transformer en modale au chargement : il doit rester
+  discret.
 - **L'écran de connexion n'a qu'un titre** : celui de l'en-tête. La carte ne
   répète pas « HappyRunners » avec une icône. Prénom et Nom s'empilent sur
   mobile (`grid-cols-1 sm:grid-cols-2`) : côte à côte, les deux champs

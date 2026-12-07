@@ -1,4 +1,5 @@
-import { Wind, Droplets, CloudRain } from 'lucide-react'
+import { useId, useState } from 'react'
+import { Wind, Droplets, CloudRain, ChevronDown } from 'lucide-react'
 import type { WeatherData } from '../types'
 import { formatWindDirection, WEATHER_TIMEZONE } from '../services/weatherApi'
 import { getWeatherCodeInfo } from '../services/weatherCode'
@@ -10,6 +11,13 @@ interface WeatherCardProps {
   title?: string
   /** Heures autour du run (11h → 14h), affichées en bandeau compact */
   hours?: WeatherData[]
+  /**
+   * Replie les détails derrière « Détails » : la température, la condition et
+   * la pluie restent visibles sur une ligne, les heures et le vent se déplient.
+   * Sur l'accueil, la météo complète prenait 354 px ; la ligne suffit pour
+   * décider de sa tenue, le reste est consultatif.
+   */
+  collapsible?: boolean
 }
 
 /** Cercle coloré + emoji, remplace les images OpenWeather */
@@ -66,13 +74,125 @@ function HourCell({ hour }: { hour: WeatherData }) {
   )
 }
 
-export function WeatherCard({ weather, title, hours = [] }: WeatherCardProps) {
+export function WeatherCard({
+  weather,
+  title,
+  hours = [],
+  collapsible = false,
+}: WeatherCardProps) {
+  const [open, setOpen] = useState(false)
+  const detailsId = useId()
+
   if (!weather) return null
 
   const temp = Math.round(weather.temperature)
   const feelsLike = Math.round(weather.feelsLike)
   const info = getWeatherCodeInfo(weather.weatherCode, weather.isDay !== false)
   const rainPercent = weather.pop != null ? Math.round(weather.pop * 100) : null
+
+  const hourStrip = hours.length > 0 && (
+    <div className="mt-4">
+      <p className="text-xs text-gray-500 mb-1.5">Autour de 12h30</p>
+      <div
+        className="grid grid-cols-4 gap-1.5"
+        role="group"
+        aria-label="Prévisions autour de 12h30"
+      >
+        {hours.map((hour) => (
+          <HourCell key={hour.dt} hour={hour} />
+        ))}
+      </div>
+    </div>
+  )
+
+  const stats = (
+    <div className="mt-4 grid grid-cols-2 gap-3">
+      <div className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
+        <Wind className="w-5 h-5 text-gray-500" />
+        <div className="min-w-0">
+          <p className="text-xs text-gray-500">Vent</p>
+          <p className="font-medium text-gray-900 truncate">
+            {weather.windSpeed} km/h {formatWindDirection(weather.windDeg)}
+          </p>
+        </div>
+      </div>
+
+      {weather.windGust != null && weather.windGust > weather.windSpeed && (
+        <div className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
+          <Wind className="w-5 h-5 text-gray-400" />
+          <div className="min-w-0">
+            <p className="text-xs text-gray-500">Rafales</p>
+            <p className="font-medium text-gray-900">{weather.windGust} km/h</p>
+          </div>
+        </div>
+      )}
+
+      {rainPercent != null && (
+        <div className="flex items-center gap-2 p-2 bg-blue-50 rounded-lg">
+          <CloudRain className="w-5 h-5 text-blue-600" />
+          <div>
+            <p className="text-xs text-gray-500">Pluie</p>
+            <p className="font-medium text-gray-900">{rainPercent} %</p>
+          </div>
+        </div>
+      )}
+
+      {weather.humidity > 0 && (
+        <div className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
+          <Droplets className="w-5 h-5 text-gray-500" />
+          <div>
+            <p className="text-xs text-gray-500">Humidité</p>
+            <p className="font-medium text-gray-900">{weather.humidity}%</p>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+
+  if (collapsible) {
+    return (
+      <Card>
+        <CardContent className="p-0">
+          <div className="flex items-center gap-3 p-4">
+            <WeatherIcon weather={weather} />
+            <div className="min-w-0 flex-1">
+              <p className="text-3xl font-bold leading-none text-primary">{temp}°C</p>
+              <p className="mt-1.5 text-sm text-gray-500">
+                {info.label} · ressenti {feelsLike}°C
+              </p>
+            </div>
+            {rainPercent != null && (
+              <div className="shrink-0 text-right">
+                <p className="text-sm font-medium text-blue-600">{rainPercent} %</p>
+                <p className="text-xs text-gray-500">pluie</p>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setOpen((current) => !current)}
+              aria-expanded={open}
+              aria-controls={detailsId}
+              aria-label={open ? 'Masquer les détails météo' : 'Afficher les détails météo'}
+              title="Détails météo"
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <ChevronDown
+                className={`h-5 w-5 transition-transform ${open ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+
+          {open && (
+            <div id={detailsId} className="px-4 pb-4">
+              {hourStrip}
+              {stats}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <Card>
@@ -90,64 +210,8 @@ export function WeatherCard({ weather, title, hours = [] }: WeatherCardProps) {
           </div>
         </div>
 
-        {hours.length > 0 && (
-          <div className="mt-4">
-            <p className="text-xs text-gray-500 mb-1.5">Autour de 12h30</p>
-            <div
-              className="grid grid-cols-4 gap-1.5"
-              role="group"
-              aria-label="Prévisions autour de 12h30"
-            >
-              {hours.map((hour) => (
-                <HourCell key={hour.dt} hour={hour} />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Fond neutre partout, sauf la pluie en bleu : une seule couleur
-            porte du sens. Les icônes colorées multipliaient les teintes. */}
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <div className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
-            <Wind className="w-5 h-5 text-gray-500" />
-            <div className="min-w-0">
-              <p className="text-xs text-gray-500">Vent</p>
-              <p className="font-medium text-gray-900 truncate">
-                {weather.windSpeed} km/h {formatWindDirection(weather.windDeg)}
-              </p>
-            </div>
-          </div>
-
-          {weather.windGust != null && weather.windGust > weather.windSpeed && (
-            <div className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
-              <Wind className="w-5 h-5 text-gray-400" />
-              <div className="min-w-0">
-                <p className="text-xs text-gray-500">Rafales</p>
-                <p className="font-medium text-gray-900">{weather.windGust} km/h</p>
-              </div>
-            </div>
-          )}
-
-          {rainPercent != null && (
-            <div className="flex items-center gap-2 p-2 bg-blue-50 rounded-lg">
-              <CloudRain className="w-5 h-5 text-blue-600" />
-              <div>
-                <p className="text-xs text-gray-500">Pluie</p>
-                <p className="font-medium text-gray-900">{rainPercent} %</p>
-              </div>
-            </div>
-          )}
-
-          {weather.humidity > 0 && (
-            <div className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
-              <Droplets className="w-5 h-5 text-gray-500" />
-              <div>
-                <p className="text-xs text-gray-500">Humidité</p>
-                <p className="font-medium text-gray-900">{weather.humidity}%</p>
-              </div>
-            </div>
-          )}
-        </div>
+        {hourStrip}
+        {stats}
       </CardContent>
     </Card>
   )

@@ -121,6 +121,14 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 |---|---|---|---|
 | **Barre de navigation basse** | Accueil, Historique, Ligue et Messages étaient enterrés dans le menu du compte. Une barre fixe en bas les rend accessibles en un tap, avec l'état actif et la pastille de non-lus. Elle remplace l'icône Messages de l'en-tête (un seul comptage) et le menu ne répète plus Historique ni Ligue. Visible seulement pour une personne connectée, hors pages d'outils ; `safe-area` iPhone et marges basses sur chaque page. | S/M | ✅ Livré |
 
+## Livré — Accueil compact et nouveautés (7 décembre 2026)
+
+| Tâche | Pourquoi | Effort | État |
+|---|---|---|---|
+| **Parcours en lignes** | Cinq cartes pleine largeur (~730 px) noyaient le classement. Chaque parcours tient sur une ligne (~71 px) : nom, distance, D+, votes, et la ligne entière se sélectionne. Le tracé est un bouton à part, chargé seulement à l'ouverture. La liste complète passe à ~355 px. | S/M | ✅ Livré |
+| **Météo repliable** | La carte prenait ~354 px pour des informations consultatives. Température, condition, ressenti et pluie restent sur une ligne (~114 px) ; heures, vent, rafales et humidité se déplient derrière « Détails météo ». | S | ✅ Livré |
+| **Pastille « Nouveautés »** | Un bandeau discret en haut de l'accueil annonce le dernier déploiement. La liste des changements vit dans l'app (`config/whatsNew.ts`) ; la version est la date du déploiement, et la lecture est mémorisée **par appareil** (`localStorage`). Ouvrir le bandeau le marque comme lu. Aucune migration. | S | ✅ Livré |
+
 ## À faire ensuite
 
 ### Priorité 2 — confort et fiabilité
@@ -136,7 +144,6 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 |---|---|---|
 | **Covoiturage** | « Je peux emmener N personnes » / « Je cherche une place » pour la sortie de la semaine. | M |
 | **Export CSV de la saison** | Présences et parcours, pour le club. | S |
-| **Pastille « Nouveautés »** | Après un déploiement, une pastille discrète sur l'accueil (ou dans le menu) signale les nouveautés ; la liste des changements vit dans l'app et la pastille disparaît une fois lue. À cadrer : versionnage, contenu, mémorisation par appareil ou par personne. | S/M |
 | **Fusion des doublons de profil** | Console admin : repérer deux profils créés pour la même personne. Opération sensible (votes, réactions, présences à reporter). | M |
 
 ## Exploré plus tard — montres et plateformes

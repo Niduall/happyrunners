@@ -127,11 +127,11 @@ describe('Accueil — parcours avant la réponse', () => {
     ).toBeInTheDocument()
   })
 
-  it('ne propose pas de bouton de vote tant que la présence n’est pas confirmée', () => {
+  it('ne propose pas de ligne sélectionnable tant que la présence n’est pas confirmée', () => {
     renderHome()
 
     expect(
-      screen.queryByRole('button', { name: /Je veux celui-ci|Mon choix/ })
+      screen.queryByRole('button', { name: /Bords de Marne/ })
     ).not.toBeInTheDocument()
   })
 
@@ -141,8 +141,8 @@ describe('Accueil — parcours avant la réponse', () => {
     renderHome()
 
     expect(
-      screen.getByRole('button', { name: 'Je veux celui-ci' })
-    ).toBeInTheDocument()
+      screen.getByRole('button', { name: /Bords de Marne/ })
+    ).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('masque les parcours après « Pas cette semaine »', () => {

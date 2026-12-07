@@ -4,10 +4,11 @@ import { useNavigate } from 'react-router-dom'
 import { WeatherCard } from '../components/WeatherCard'
 import { AttendanceBanner } from '../components/AttendanceBanner'
 import { RunActions } from '../components/RunActions'
-import { ParcoursVoteCard } from '../components/ParcoursVoteCard'
+import { ParcoursVoteRow } from '../components/ParcoursVoteRow'
 import { ParticipantsTable, type PresenceRow } from '../components/ParticipantsTable'
 import { DeclareRunModal } from '../components/DeclareRunModal'
 import { OfflineBanner } from '../components/OfflineBanner'
+import { WhatsNew } from '../components/WhatsNew'
 import { PushAdoptionCard } from '../components/PushAdoptionCard'
 import { Button } from '../components/ui/Button'
 import { Card, CardContent } from '../components/ui/Card'
@@ -247,6 +248,11 @@ export function Home() {
 
         {isAuthenticated && (
           <>
+            {/* Les nouveautés du dernier déploiement, une fois par appareil.
+                Au-dessus du reste : c'est un signal, il ne doit pas se perdre
+                sous la météo. Il disparaît dès qu'on l'a ouvert. */}
+            <WhatsNew />
+
             {/* Hors ligne : l'accueil relit son dernier instantané et le dit.
                 Le bandeau ne s'affiche que si le navigateur se sait déconnecté. */}
             <OfflineBanner />
@@ -386,7 +392,11 @@ export function Home() {
                   </CardContent>
                 </Card>
               ) : weather ? (
-                <WeatherCard weather={runForecast ?? weather.current} hours={runWindow} />
+                <WeatherCard
+                  weather={runForecast ?? weather.current}
+                  hours={runWindow}
+                  collapsible
+                />
               ) : null}
             </div>
 
@@ -443,27 +453,29 @@ export function Home() {
                     </CardContent>
                   </Card>
                 ) : (
-                  <div className="space-y-3">
-                    {rankedParcours.map((parcours) => (
-                      <ParcoursVoteCard
-                        key={parcours!.id}
-                        parcours={parcours!}
-                        isMyChoice={myChoice === parcours!.id}
-                        yesCount={tallies[parcours!.id]?.yes ?? 0}
-                        isWinner={winners.includes(parcours!.id)}
-                        isTied={isTie}
-                        saving={savingParcoursId === parcours!.id}
-                        voteLocked={!showParcours}
-                        onToggle={() => void toggleChoice(parcours!.id)}
-                        mapOpen={openMapId === parcours!.id}
-                        onToggleMap={() =>
-                          setOpenMapId((current) =>
-                            current === parcours!.id ? null : parcours!.id
-                          )
-                        }
-                      />
-                    ))}
-                  </div>
+                  <Card>
+                    <ul className="divide-y divide-gray-100">
+                      {rankedParcours.map((parcours) => (
+                        <ParcoursVoteRow
+                          key={parcours!.id}
+                          parcours={parcours!}
+                          isMyChoice={myChoice === parcours!.id}
+                          yesCount={tallies[parcours!.id]?.yes ?? 0}
+                          isWinner={winners.includes(parcours!.id)}
+                          isTied={isTie}
+                          saving={savingParcoursId === parcours!.id}
+                          voteLocked={!showParcours}
+                          onToggle={() => void toggleChoice(parcours!.id)}
+                          mapOpen={openMapId === parcours!.id}
+                          onToggleMap={() =>
+                            setOpenMapId((current) =>
+                              current === parcours!.id ? null : parcours!.id
+                            )
+                          }
+                        />
+                      ))}
+                    </ul>
+                  </Card>
                 )}
               </div>
             )}

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { WeatherCard } from './WeatherCard'
 import { isoToEpoch } from '../services/weatherApi'
 import type { WeatherData } from '../types'
@@ -91,6 +92,44 @@ describe('WeatherCard — bandeau autour du run', () => {
 
   it('n’affiche pas de bandeau sans prévision', () => {
     render(<WeatherCard weather={weather({ pop: 0 })} />)
+
+    expect(screen.queryByText('Autour de 12h30')).not.toBeInTheDocument()
+  })
+})
+
+describe('WeatherCard — version repliable', () => {
+  it('garde la température et la pluie visibles, sans les détails', () => {
+    render(
+      <WeatherCard
+        weather={weather({ temperature: 11.4, feelsLike: 9.6, pop: 0.42 })}
+        hours={runWindow}
+        collapsible
+      />
+    )
+
+    expect(screen.getByText('11°C')).toBeInTheDocument()
+    expect(screen.getByText(/ressenti 10°C/)).toBeInTheDocument()
+    expect(screen.getByText('42 %')).toBeInTheDocument()
+    expect(screen.queryByText('Autour de 12h30')).not.toBeInTheDocument()
+    expect(screen.queryByText('Vent')).not.toBeInTheDocument()
+  })
+
+  it('déplie puis replie les détails', async () => {
+    const user = userEvent.setup()
+    render(<WeatherCard weather={runForecast} hours={runWindow} collapsible />)
+
+    const button = screen.getByRole('button', { name: 'Afficher les détails météo' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(button)
+
+    expect(screen.getByText('Autour de 12h30')).toBeInTheDocument()
+    expect(screen.getByText('Vent')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Masquer les détails météo' })
+    ).toHaveAttribute('aria-expanded', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'Masquer les détails météo' }))
 
     expect(screen.queryByText('Autour de 12h30')).not.toBeInTheDocument()
   })

@@ -87,7 +87,7 @@ npm run build      # 0 erreur TypeScript
 | `src/components/DeclareRunModal.tsx` | déclaration du parcours personnel (liste ou « autre ») |
 | `src/components/ChatComposer.tsx` | saisie du chat (Entrée envoie, Maj+Entrée à la ligne) |
 | `src/components/ChatMessageBubble.tsx` | bulle, état d'envoi, suppression par l'auteur |
-| `src/components/MessagesButton.tsx` | entrée Messages de l'en-tête + pastille de non-lus |
+| `src/components/BottomNav.tsx` | barre de navigation basse : Accueil, Historique, Ligue, Messages + pastille de non-lus |
 | `src/components/RequireUser.tsx` | réserve une route aux personnes connectées (redirige vers `/`) |
 | `src/pages/Admin.tsx` | console admin : réinitialiser ou retirer le PIN d'une personne |
 | `src/components/AdminPinResetModal.tsx` | PIN provisoire ou retrait, sans jamais afficher le hash |
@@ -158,9 +158,9 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
   message du mercredi reste donc visible le mardi suivant, puis sort seul.
 - **Le chat est réservé aux personnes connectées** : la route `/messages` est
   enveloppée par `RequireUser`, qui redirige vers `/` (et empêche le montage,
-  donc les requêtes) sans identité. L'entrée « Messages » et la pastille
-  n'apparaissent que si `isAuthenticated` ; `useUnreadMessages(enabled)` ne
-  compte rien pour un visiteur. `useMessages(null)` continue de refuser
+  donc les requêtes) sans identité. L'entrée « Messages » et la pastille de la
+  barre basse n'apparaissent que si `isAuthenticated` ; `useUnreadMessages(enabled)`
+  ne compte rien pour un visiteur. `useMessages(null)` continue de refuser
   l'envoi : un message doit avoir un auteur.
 - **Pas de Realtime.** Le plan gratuit est instable (piège 7) et tout le projet
   fonctionne au polling. `useMessages` interroge toutes les **5 s** quand le
@@ -829,6 +829,28 @@ mardi. Ne pas le réintroduire.
   répète pas « HappyRunners » avec une icône. Prénom et Nom s'empilent sur
   mobile (`grid-cols-1 sm:grid-cols-2`) : côte à côte, les deux champs
   devenaient trop étroits.
+
+### Navigation principale (barre basse)
+- **Quatre destinations** : Accueil, Historique, Ligue, Messages. La barre est
+  fixée en bas (`BottomNav`), visible **seulement pour une personne connectée**
+  et sur ces quatre pages. Les pages d'outils (`/parcours`, `/admin`) gardent
+  leur bouton retour et n'affichent pas la barre.
+- **Elle remplace l'icône Messages de l'en-tête** : une seule entrée, un seul
+  comptage (`useUnreadMessages`). Ne pas réintroduire un bouton Messages dans
+  l'en-tête, il ferait doublon et lancerait un second polling.
+- **Le menu du compte ne répète plus Historique ni Ligue** : la barre est le
+  chemin visible. Le menu garde le nom, la sécurité, les notifications,
+  l'administration et la déconnexion.
+- **L'état actif passe par `NavLink`** (`aria-current="page"`), pas par une
+  comparaison maison. Cibles ≥ 56 px de haut, libellés à 12 px minimum.
+- **`safe-area` iPhone** : la barre porte
+  `pb-[env(safe-area-inset-bottom)]` pour que les libellés restent au-dessus de
+  l'indicateur d'accueil.
+- **Chaque page doit laisser la place à la barre** : `pb-24` sur `main` pour
+  Accueil, Historique et Ligue. Le chat est un `h-dvh` à défilement interne :
+  il porte `pb-[calc(3.5rem+env(safe-area-inset-bottom))]` sur sa racine, sinon
+  le composeur passe dessous. Ne pas retirer ces marges en « nettoyant » les
+  classes.
 - **Le tableau « Qui vient ? » montre tout le groupe** — présents, absents et
   sans-réponse. Il ne liste jamais seulement ceux qui ont répondu : une
   personne silencieuse doit rester visible, sinon personne ne peut la relancer.

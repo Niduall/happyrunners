@@ -306,7 +306,7 @@ export function History() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl space-y-6 px-4 py-6">
+      <main className="mx-auto max-w-3xl space-y-6 px-4 pt-6 pb-24">
         {/* L'historique se lit hors ligne : il doit dire d'où viennent les chiffres. */}
         <OfflineBanner />
 

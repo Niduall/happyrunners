@@ -104,7 +104,7 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 
 | Tâche | Pourquoi | Effort | État |
 |---|---|---|---|
-| **Ligue et badges** | Page `/ligue` : classement sur les **12 derniers mercredis** ou sur l'**année civile**, par **régularité** (nombre de mercredis avec une sortie déclarée). Les ex æquo partagent le rang puis sont ordonnés par nom ; seuls les profils avec une sortie dans la fenêtre sont classés, les autres sont comptés. Sept badges cumulés sur tout l'historique : 10/25/50 sorties, 5/10 mercredis d'affilée, 100/500 km. Les distances inconnues ne comptent pas 0 km. Calcul pur dans `services/league.ts`, aucune migration, route à la demande depuis le menu du compte. | M | ✅ Livré |
+| **Ligue et badges** | Page `/ligue` : classement sur les **12 derniers mercredis** ou sur l'**année civile**, par **régularité** (nombre de mercredis avec une sortie déclarée). Les ex æquo partagent le rang puis sont ordonnés par nom ; seuls les profils avec une sortie dans la fenêtre sont classés, les autres sont comptés. Sept badges cumulés sur tout l'historique : 10/25/50 sorties, 5/10 mercredis d'affilée, 100/500 km. Les distances inconnues ne comptent pas 0 km. Calcul pur dans `services/league.ts`, aucune migration, route à la demande depuis la barre de navigation. | M | ✅ Livré |
 
 ## Livré — Audit d'interface, lot rapide (4 décembre 2026)
 
@@ -114,6 +114,12 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 | **Parcours visibles avant la réponse** | Les parcours et les votes restent affichés avant « Je viens » : les voir motive. Le bouton de vote n'apparaît qu'une fois la présence confirmée, et le sous-titre invite à répondre. | S | ✅ Livré |
 | **Historique allégé** | « Aucun parcours renseigné. » dans un cadre gris se répétait sur chaque semaine clôturée. Une ligne « Aucune sortie déclarée. » suffit ; le cadre reste uniquement sur la semaine encore ouverte, et le vote éventuel garde sa ligne. | S | ✅ Livré |
 | **Connexion mobile** | Prénom et Nom restent empilés sous 640 px, et la carte ne répète plus « HappyRunners » sous l'en-tête. | S | ✅ Livré |
+
+## Livré — Navigation principale (4 décembre 2026)
+
+| Tâche | Pourquoi | Effort | État |
+|---|---|---|---|
+| **Barre de navigation basse** | Accueil, Historique, Ligue et Messages étaient enterrés dans le menu du compte. Une barre fixe en bas les rend accessibles en un tap, avec l'état actif et la pastille de non-lus. Elle remplace l'icône Messages de l'en-tête (un seul comptage) et le menu ne répète plus Historique ni Ligue. Visible seulement pour une personne connectée, hors pages d'outils ; `safe-area` iPhone et marges basses sur chaque page. | S/M | ✅ Livré |
 
 ## À faire ensuite
 

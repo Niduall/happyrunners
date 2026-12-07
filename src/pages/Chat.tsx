@@ -111,7 +111,7 @@ export function Chat() {
   )
 
   return (
-    <div className="flex h-dvh flex-col bg-gray-50">
+    <div className="flex h-dvh flex-col bg-gray-50 pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
       <header className="shrink-0 border-b border-gray-200 bg-white">
         <div className="mx-auto flex max-w-3xl items-center gap-2 px-4 py-3">
           <Button

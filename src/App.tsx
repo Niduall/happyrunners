@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { Home } from './pages/Home'
 import { RequireUser } from './components/RequireUser'
+import { BottomNav } from './components/BottomNav'
 import './index.css'
 
 /**
@@ -73,6 +74,7 @@ function App() {
           <Route path="/admin" element={<Admin />} />
         </Routes>
       </Suspense>
+      <BottomNav />
     </BrowserRouter>
   )
 }

@@ -13,14 +13,12 @@ import { Button } from '../components/ui/Button'
 import { Card, CardContent } from '../components/ui/Card'
 import { LoginForm } from '../components/Auth'
 import { UserMenu } from '../components/UserMenu'
-import { MessagesButton } from '../components/MessagesButton'
 import { useAuth } from '../hooks/useAuth'
 import { useWeather } from '../hooks/useWeather'
 import { useParcours } from '../hooks/useParcours'
 import { useParcoursVotes } from '../hooks/useParcoursVotes'
 import { useAttendance } from '../hooks/useAttendance'
 import { useProfiles } from '../hooks/useProfiles'
-import { useUnreadMessages } from '../hooks/useUnreadMessages'
 import { useLastRun } from '../hooks/useLastRun'
 import { mergePresenceRows } from '../services/presenceRows'
 import { formatRunDay } from '../services/history'
@@ -67,9 +65,6 @@ export function Home() {
    * pas répondu. Échec silencieux → on retombe sur les seules réponses.
    */
   const { profiles } = useProfiles(isAuthenticated)
-
-  /** Pastille du chat : un simple comptage, sans charger les messages. */
-  const unreadMessages = useUnreadMessages(isAuthenticated, user?.id ?? null)
 
   /**
    * La sortie la plus récente encore déclarable (jusqu'au mercredi suivant
@@ -223,7 +218,6 @@ export function Home() {
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
           <h1 className="text-xl font-bold text-primary shrink-0">HappyRunners</h1>
           <div className="flex items-center gap-1 sm:gap-2 min-w-0">
-            {isAuthenticated && <MessagesButton unreadCount={unreadMessages} />}
             {isAuthenticated && (
               <Button
                 variant="accent"
@@ -244,7 +238,7 @@ export function Home() {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 py-6 space-y-6">
+      <main className="max-w-3xl mx-auto px-4 pt-6 pb-24 space-y-6">
         {!isAuthenticated && (
           <div className="flex justify-center py-8">
             <LoginForm />

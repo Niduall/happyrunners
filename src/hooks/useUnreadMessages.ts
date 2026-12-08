@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { countMessagesSince } from '../services/supabaseService'
-import { MESSAGES_LAST_READ_KEY, readLastRead } from '../services/messages'
+import { MESSAGES_LAST_READ_KEY, MESSAGES_READ_EVENT, readLastRead } from '../services/messages'
 
 /**
  * Pastille de l'en-tête : combien de messages sont arrivés depuis la dernière
@@ -55,9 +55,17 @@ export function useUnreadMessages(enabled = true, me: number | null = null): num
       if (event.key === MESSAGES_LAST_READ_KEY) void refresh()
     }
 
+    // Le chat vient de marquer comme lu dans CET onglet : on éteint la
+    // pastille tout de suite, puis on confirme avec le serveur.
+    const onMessagesRead = () => {
+      setUnreadCount(0)
+      void refresh()
+    }
+
     document.addEventListener('visibilitychange', onVisibilityChange)
     window.addEventListener('focus', onFocus)
     window.addEventListener('storage', onStorage)
+    window.addEventListener(MESSAGES_READ_EVENT, onMessagesRead)
 
     return () => {
       mountedRef.current = false
@@ -65,6 +73,7 @@ export function useUnreadMessages(enabled = true, me: number | null = null): num
       document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener('focus', onFocus)
       window.removeEventListener('storage', onStorage)
+      window.removeEventListener(MESSAGES_READ_EVENT, onMessagesRead)
     }
   }, [enabled, refresh])
 

@@ -402,10 +402,10 @@ export function useMessages(
         : latest
     }, null)
 
-    const iso = newest ?? new Date().toISOString()
-    writeLastRead(iso)
-    setLastReadAt(iso)
-  }, [])
+    // Passer par `markReadAt` garde la lecture monotone : sans messages plus
+    // récents, la date ne recule pas et la pastille ne se rallume pas.
+    markReadAt(newest ?? new Date().toISOString())
+  }, [markReadAt])
 
   const refresh = useCallback(() => load({ silent: true }), [load])
 

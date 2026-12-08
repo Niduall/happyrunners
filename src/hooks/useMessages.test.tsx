@@ -541,6 +541,23 @@ describe('useMessages — non-lus et purge', () => {
     )
   })
 
+  it('ne recule pas la dernière lecture quand le fil est plus ancien', async () => {
+    localStorage.setItem(MESSAGES_LAST_READ_KEY, '2026-11-02T12:00:00.000Z')
+    mockGet.mockResolvedValue([message('old', '2026-11-02T11:00:00.000Z', 2)])
+
+    const { result } = renderHook(() => useMessages(1))
+    await flush()
+
+    await act(async () => {
+      result.current.markAllRead()
+    })
+
+    // Un message déjà lu ne doit pas rouvrir la pastille.
+    expect(localStorage.getItem(MESSAGES_LAST_READ_KEY)).toBe(
+      '2026-11-02T12:00:00.000Z'
+    )
+  })
+
   it('avance la dernière lecture à l’heure serveur après un envoi', async () => {
     // L'heure locale du message optimiste peut précéder de quelques
     // centaines de millisecondes le created_at serveur. Si on garde la

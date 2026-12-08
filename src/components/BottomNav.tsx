@@ -35,6 +35,9 @@ export function BottomNav() {
   // Pendant la saisie dans le chat, la barre fixée en bas remontait au-dessus
   // du clavier et recouvrait le composeur. Elle s'efface le temps d'écrire.
   const composing = useChatComposerActive()
+  // Le chat ouvert vaut lecture : la pastille s'éteint dès l'arrivée sur la
+  // page, sans attendre le chargement ni le prochain sondage.
+  const onMessages = pathname === '/messages'
 
   if (!isAuthenticated || !NAV_PATHS.includes(pathname) || composing) return null
 
@@ -45,7 +48,7 @@ export function BottomNav() {
     >
       <ul className="mx-auto flex max-w-3xl">
         {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => {
-          const hasBadge = to === '/messages' && unread > 0
+          const hasBadge = to === '/messages' && unread > 0 && !onMessages
           return (
             <li key={to} className="flex-1">
               <NavLink

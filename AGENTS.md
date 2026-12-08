@@ -190,8 +190,15 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
   (première visite), la pastille reste à zéro : on n'annonce pas 30 jours de
   messages comme non lus.
 - **La pastille ne charge pas les messages** : `useUnreadMessages` fait un
-  `count` toutes les 30 s, au retour sur l'onglet et quand un autre onglet
-  change la dernière lecture. Ne pas y brancher `getRecentMessages`.
+  `count` toutes les 30 s, au retour sur l'onglet et quand la dernière lecture
+  change. Ne pas y brancher `getRecentMessages`.
+- **La pastille s’éteint tout de suite** : `writeLastRead` émet
+  `MESSAGES_READ_EVENT` dans l’onglet (car `storage` ne se déclenche pas dans
+  l’onglet qui écrit), et `BottomNav` masque aussi la pastille dès que la page
+  courante est `/messages`. Sans ces deux chemins, elle restait allumée jusqu’au
+  polling de 30 s après l’ouverture du chat. La lecture reste **monotone**
+  (`markReadAt`) : un fil sans message plus récent ne fait pas reculer la date
+  et ne rallume pas la pastille.
 - **Ses propres messages ne comptent jamais** : `countMessagesSince(since, me)`
   ajoute `.neq('user_number', me)`. À l'envoi, on enregistre le `created_at`
   **serveur** du message enregistré : l'heure locale du message optimiste peut

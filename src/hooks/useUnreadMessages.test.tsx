@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { useUnreadMessages } from './useUnreadMessages'
 import { countMessagesSince } from '../services/supabaseService'
-import { MESSAGES_LAST_READ_KEY } from '../services/messages'
+import { MESSAGES_LAST_READ_KEY, writeLastRead } from '../services/messages'
 
 vi.mock('../services/supabaseService', () => ({
   countMessagesSince: vi.fn(),
@@ -120,6 +120,24 @@ describe('useUnreadMessages — pastille', () => {
 
     expect(result.current).toBe(0)
     expect(mockCount).not.toHaveBeenCalled()
+  })
+
+  it('s’éteint tout de suite quand le chat marque comme lu', async () => {
+    localStorage.setItem(MESSAGES_LAST_READ_KEY, '2026-11-02T09:00:00.000Z')
+    mockCount.mockResolvedValueOnce(3)
+
+    const { result } = renderHook(() => useUnreadMessages(true, 14))
+    await flush()
+    expect(result.current).toBe(3)
+
+    // La confirmation du serveur n'est pas encore arrivée : la pastille doit
+    // quand même s'éteindre dès que la lecture locale avance.
+    mockCount.mockReturnValue(new Promise<number>(() => {}))
+    act(() => {
+      writeLastRead('2026-11-02T12:00:00.000Z')
+    })
+
+    expect(result.current).toBe(0)
   })
 
   it('met à jour la valeur après un rafraîchissement', async () => {

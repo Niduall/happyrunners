@@ -88,6 +88,17 @@ describe('BottomNav — navigation principale', () => {
     ).toBeInTheDocument()
   })
 
+  it('éteint la pastille dès qu’on est sur Messages', () => {
+    mockUnread.mockReturnValue(3)
+
+    renderNav('/messages')
+
+    // Ouvrir le chat vaut lecture : la pastille ne doit pas attendre le
+    // prochain sondage pour disparaître.
+    expect(screen.getByRole('link', { name: 'Messages' })).toBeInTheDocument()
+    expect(screen.queryByText('3')).not.toBeInTheDocument()
+  })
+
   it('reste absente des pages d’outils', () => {
     renderNav('/parcours')
 

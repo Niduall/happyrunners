@@ -24,6 +24,15 @@ export const MAX_MESSAGE_LENGTH = 500
 /** Clé localStorage de la dernière lecture (par appareil, pas par compte). */
 export const MESSAGES_LAST_READ_KEY = 'happyrunners_messages_last_read'
 
+/**
+ * Événement émis dans l'onglet quand la dernière lecture avance.
+ *
+ * `localStorage` n'émet `storage` que dans les AUTRES onglets. Sans cet
+ * événement, la pastille du menu restait allumée jusqu'au prochain sondage
+ * (30 s) après l'ouverture du chat.
+ */
+export const MESSAGES_READ_EVENT = 'happyrunners:messages-read'
+
 const MS_PER_DAY = 86_400_000
 
 /**
@@ -172,6 +181,12 @@ export function writeLastRead(iso: string): void {
     localStorage.setItem(MESSAGES_LAST_READ_KEY, iso)
   } catch {
     // Sans stockage, la pastille se recalcule à chaque visite : acceptable.
+  }
+
+  // Prévenir les composants du même onglet (la pastille du menu) tout de
+  // suite, sans attendre le prochain sondage ni un `storage` inter-onglets.
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(MESSAGES_READ_EVENT))
   }
 }
 

@@ -3,6 +3,7 @@ import {
   MAX_MESSAGE_LENGTH,
   MESSAGE_RETENTION_DAYS,
   MESSAGES_LAST_READ_KEY,
+  MESSAGES_READ_EVENT,
   countUnread,
   dayLabel,
   formatMessageTime,
@@ -181,6 +182,24 @@ describe('dernière lecture', () => {
 
   it('renvoie null sans valeur enregistrée', () => {
     expect(readLastRead()).toBeNull()
+  })
+
+  it('prévient le même onglet quand la lecture avance', () => {
+    // `storage` ne se déclenche pas dans l'onglet qui écrit : la pastille du
+    // menu a besoin de cet événement pour s'éteindre tout de suite.
+    let received = 0
+    const listener = () => {
+      received += 1
+    }
+    window.addEventListener(MESSAGES_READ_EVENT, listener)
+
+    try {
+      writeLastRead('2026-11-02T11:00:00.000Z')
+    } finally {
+      window.removeEventListener(MESSAGES_READ_EVENT, listener)
+    }
+
+    expect(received).toBe(1)
   })
 })
 

@@ -2,6 +2,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { House, History, Trophy, MessageCircle } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useUnreadMessages } from '../hooks/useUnreadMessages'
+import { useChatComposerActive } from '../hooks/useChatComposerActive'
 import { cn } from '../lib/utils'
 
 /**
@@ -31,8 +32,11 @@ export function BottomNav() {
   const { isAuthenticated, user } = useAuth()
   const { pathname } = useLocation()
   const unread = useUnreadMessages(isAuthenticated, user?.id ?? null)
+  // Pendant la saisie dans le chat, la barre fixée en bas remontait au-dessus
+  // du clavier et recouvrait le composeur. Elle s'efface le temps d'écrire.
+  const composing = useChatComposerActive()
 
-  if (!isAuthenticated || !NAV_PATHS.includes(pathname)) return null
+  if (!isAuthenticated || !NAV_PATHS.includes(pathname) || composing) return null
 
   return (
     <nav

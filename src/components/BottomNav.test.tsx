@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { BottomNav } from './BottomNav'
 import { useAuth } from '../hooks/useAuth'
 import { useUnreadMessages } from '../hooks/useUnreadMessages'
+import { setChatComposerActive } from '../services/chatComposerActivity'
 
 vi.mock('../hooks/useAuth', () => ({ useAuth: vi.fn() }))
 vi.mock('../hooks/useUnreadMessages', () => ({ useUnreadMessages: vi.fn(() => 0) }))
@@ -21,6 +22,7 @@ function renderNav(path = '/') {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  setChatComposerActive(false)
   mockUnread.mockReturnValue(0)
   mockAuth.mockReturnValue({
     isAuthenticated: true,
@@ -92,5 +94,30 @@ describe('BottomNav — navigation principale', () => {
     expect(
       screen.queryByRole('navigation', { name: 'Navigation principale' })
     ).not.toBeInTheDocument()
+  })
+
+  it('s’efface pendant la saisie pour laisser le composeur au clavier', () => {
+    renderNav('/messages')
+
+    expect(
+      screen.getByRole('navigation', { name: 'Navigation principale' })
+    ).toBeInTheDocument()
+
+    act(() => setChatComposerActive(true))
+
+    expect(
+      screen.queryByRole('navigation', { name: 'Navigation principale' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('revient quand la saisie se termine', () => {
+    renderNav('/messages')
+    act(() => setChatComposerActive(true))
+
+    act(() => setChatComposerActive(false))
+
+    expect(
+      screen.getByRole('navigation', { name: 'Navigation principale' })
+    ).toBeInTheDocument()
   })
 })

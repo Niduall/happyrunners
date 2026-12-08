@@ -91,7 +91,9 @@ npm run build      # 0 erreur TypeScript
 | `src/components/DeclareRunModal.tsx` | déclaration du parcours personnel (liste ou « autre ») |
 | `src/components/RunHistoryRow.tsx` | ligne de sortie déclarée, tracé déplié et chargé à la demande |
 | `src/components/ChatComposer.tsx` | saisie du chat (Entrée envoie, Maj+Entrée à la ligne) ; bouton GIF si la clé KLIPY est configurée |
-| `src/components/GifPicker.tsx` | sélecteur de GIF KLIPY : tendances, recherche, attribution |
+| `src/services/chatComposerActivity.ts` | état partagé « saisie en cours dans le chat » : masque la barre basse sous le clavier |
+| `src/hooks/useVisualViewport.ts` | zone réellement visible (`height` + `offsetTop`) pour caler le composeur sur le clavier |
+| `src/components/GifPicker.tsx` | sélecteur de GIF KLIPY en feuille plein écran mobile : tendances, recherche, attribution |
 | `src/components/ChatMessageBubble.tsx` | bulle, état d'envoi, suppression par l'auteur, rendu d'un GIF |
 | `src/components/BottomNav.tsx` | barre de navigation basse : Accueil, Historique, Ligue, Messages + pastille de non-lus |
 | `src/components/RequireUser.tsx` | réserve une route aux personnes connectées (redirige vers `/`) |
@@ -216,11 +218,30 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
   dans Vercel ; **sans clé, le bouton GIF est masqué** plutôt que d'ouvrir un
   sélecteur cassé. La clé de test KLIPY est gratuite (100 appels/h) ; la clé
   de production s'obtient dans le Partner Panel.
-- **Le sélecteur ne bloque pas la saisie** : il flotte au-dessus du
-  composeur, se ferme au clic extérieur ou par Échap, et le brouillon texte
-  reste intact quand on envoie un GIF. La recherche est temporisée (350 ms) et
-  la requête précédente est annulée à chaque frappe. Le crédit « GIF par
-  KLIPY » est obligatoire dans le sélecteur.
+- **Le sélecteur ne bloque pas la saisie** : c'est une **feuille plein écran
+  sur mobile** (carte centrée sur ordinateur), posée sur la même boîte
+  `visualViewport` que le chat. Le champ de recherche reste donc visible en
+  haut quand le clavier s'ouvre, et la grille défile dessous. Un panneau
+  flottant au-dessus du composeur sortait de l'écran avec le clavier : ne pas
+  y revenir. Le brouillon texte reste intact quand on envoie un GIF. La
+  recherche est temporisée (350 ms) et la requête précédente est annulée à
+  chaque frappe. Le crédit « GIF par KLIPY » est obligatoire dans le
+  sélecteur. Son champ fait **16 px sur mobile** et ne prend **pas le focus
+  automatiquement** : sous 16 px, Safari iOS zoome sur le champ à l'ouverture
+  et la page reste agrandie. La feuille se ferme par la croix, au clic sur le
+  fond sombre ou par Échap.
+- **Le composeur reste collé au clavier** : la page du chat est `fixed` et sa
+  position/hauteur viennent de `visualViewport` (`useVisualViewport`), car
+  `100dvh` ne suit pas le clavier virtuel. `offsetTop` est indispensable :
+  sur iOS, Safari décale la zone visible pour amener le champ au-dessus du
+  clavier, et un élément `fixed` reste ancré au document — sans cette
+  compensation, le chat sortait entièrement de l'écran. Le document est mis
+  en `overflow: hidden` pendant que le chat est monté. Pendant la saisie,
+  `BottomNav` s'efface (`chatComposerActivity` + `useChatComposerActive`) :
+  sinon la barre fixée en bas remontait au-dessus du clavier et recouvrait le
+  composeur. La réserve `pb-[calc(3.5rem+env(safe-area-inset-bottom))]`
+  disparaît alors. Ne pas remettre `h-dvh` seul, ni retirer `offsetTop`, ni
+  laisser la barre visible pendant qu'on écrit.
 - **La saisie du chat est à 16 px sur mobile** (`text-base sm:text-sm`) :
   en dessous, Safari iOS zoome automatiquement sur le champ et la page reste
   agrandie. Ne pas repasser le champ en `text-sm` sans le préfixe responsive.

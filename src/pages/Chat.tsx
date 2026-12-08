@@ -4,8 +4,11 @@ import { ArrowLeft, Pin, X } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useMessages } from '../hooks/useMessages'
 import { useProfiles } from '../hooks/useProfiles'
+import { useChatComposerActive } from '../hooks/useChatComposerActive'
+import { useVisualViewport } from '../hooks/useVisualViewport'
 import { groupMessagesByDay, type ReplyTarget } from '../services/messages'
 import { messagePreview } from '../services/gifs'
+import { cn } from '../lib/utils'
 import { Button } from '../components/ui/Button'
 import { ChatMessageBubble } from '../components/ChatMessageBubble'
 import { ChatComposer } from '../components/ChatComposer'
@@ -24,6 +27,8 @@ export function Chat() {
   const { messages, pinned, loading, error, send, retry, remove, react, pin, unpin, markAllRead } =
     useMessages(me)
   const { profiles } = useProfiles(true)
+  const composing = useChatComposerActive()
+  const viewport = useVisualViewport()
 
   const names = useMemo(() => {
     // Deux personnes peuvent partager un prénom (le groupe a deux Julie) :
@@ -111,8 +116,36 @@ export function Chat() {
     [send, replyTo]
   )
 
+  // Le chat est plein écran : le document ne doit pas défiler derrière lui.
+  // Seul le fil défile. `overflow: hidden` est retiré au démontage.
+  useEffect(() => {
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previous
+    }
+  }, [])
+
   return (
-    <div className="flex h-dvh flex-col bg-gray-50 pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
+    <div
+      className={cn(
+        // Fixé : sur iOS, le clavier réduit la zone visible sans changer
+        // `100dvh`. La position et la hauteur viennent de `visualViewport` :
+        // `offsetTop` compense le décalage que Safari applique au document,
+        // sinon le chat sortait de l'écran.
+        'fixed inset-x-0 flex flex-col bg-gray-50',
+        // Sans `visualViewport` (navigateur ancien), on garde `h-dvh`.
+        viewport === null && 'top-0 h-dvh',
+        // La place de la barre basse n'est réservée que lorsqu'elle est là :
+        // pendant la saisie, le composeur doit coller au clavier.
+        !composing && 'pb-[calc(3.5rem+env(safe-area-inset-bottom))]'
+      )}
+      style={
+        viewport === null
+          ? undefined
+          : { top: `${viewport.offsetTop}px`, height: `${viewport.height}px` }
+      }
+    >
       <header className="shrink-0 border-b border-gray-200 bg-white">
         <div className="mx-auto flex max-w-3xl items-center gap-2 px-4 py-3">
           <Button
@@ -249,7 +282,7 @@ export function Chat() {
         </div>
       </div>
 
-      {hasNew && (
+      {hasNew && !composing && (
         <button
           type="button"
           onClick={scrollToBottom}

@@ -1,8 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react'
 import { Send, X } from 'lucide-react'
 import { Button } from './ui/Button'
 import { GifPicker } from './GifPicker'
 import { isGifPickerEnabled, messagePreview } from '../services/gifs'
+import { setChatComposerActive } from '../services/chatComposerActivity'
 import {
   MAX_MESSAGE_LENGTH,
   isValidMessageBody,
@@ -62,6 +70,23 @@ export function ChatComposer({
   useEffect(() => {
     if (replyTo) textareaRef.current?.focus()
   }, [replyTo])
+
+  // La barre de navigation basse se masque tant que la saisie a le focus.
+  // Sur mobile, elle est fixée au bas de l'écran et le clavier la faisait
+  // remonter par-dessus le composeur, qui restait caché dessous. Le chat se
+  // cale alors sur la zone visible (`useVisualViewport`).
+  useEffect(() => {
+    return () => setChatComposerActive(false)
+  }, [])
+
+  const handleFocus = () => setChatComposerActive(true)
+
+  const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
+    // Déplacer le focus à l'intérieur (champ de recherche du GIF, par exemple)
+    // ne quitte pas la saisie.
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+    setChatComposerActive(false)
+  }
 
   // Fermeture du sélecteur de GIF au clic extérieur et par Échap : il flotte
   // au-dessus du fil, un tap sur les messages doit le refermer.
@@ -143,17 +168,15 @@ export function ChatComposer({
   }
 
   return (
-    <div ref={composerRef} className="relative">
+    <div ref={composerRef} onFocus={handleFocus} onBlur={handleBlur} className="relative">
       {gifOpen && gifEnabled && (
-        <div className="absolute bottom-full left-0 right-0 z-30 mb-2">
-          <GifPicker
-            onSelect={(url) => void sendGif(url)}
-            onClose={() => {
-              setGifOpen(false)
-              textareaRef.current?.focus()
-            }}
-          />
-        </div>
+        <GifPicker
+          onSelect={(url) => void sendGif(url)}
+          onClose={() => {
+            setGifOpen(false)
+            textareaRef.current?.focus()
+          }}
+        />
       )}
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-2">

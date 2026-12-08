@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../hooks/useAuth'
 import { Chat } from './Chat'
+import { setChatComposerActive } from '../services/chatComposerActivity'
 import {
   getAllProfiles,
   getRecentMessages,
@@ -131,8 +132,51 @@ describe('Chat — lecture ouverte', () => {
   })
 })
 
-describe('Chat — message épinglé', () => {
-  it('garde le message épinglé au-dessus du fil', async () => {
+describe('Chat — clavier mobile', () => {
+  it('se cale sur la hauteur visible et libère la place de la barre en saisie', () => {
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      value: {
+        height: 500,
+        offsetTop: 40,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    })
+
+    try {
+      const { container } = renderChat()
+      const root = container.firstElementChild as HTMLElement
+
+      expect(root).toHaveStyle({ height: '500px', top: '40px' })
+      expect(root.className).toContain('pb-[calc(3.5rem')
+
+      act(() => setChatComposerActive(true))
+
+      // La barre basse est masquée : sa réserve de hauteur disparaît, le
+      // composeur vient se poser juste au-dessus du clavier.
+      expect(root.className).not.toContain('pb-[calc(3.5rem')
+    } finally {
+      Object.defineProperty(window, 'visualViewport', {
+        configurable: true,
+        value: undefined,
+      })
+      setChatComposerActive(false)
+    }
+  })
+
+  it('empêche le document de défiler derrière le chat', () => {
+    const { unmount } = renderChat()
+
+    expect(document.body.style.overflow).toBe('hidden')
+
+    unmount()
+
+    expect(document.body.style.overflow).toBe('')
+  })
+})
+
+describe('Chat — message épinglé', () => {  it('garde le message épinglé au-dessus du fil', async () => {
     mockGet.mockResolvedValue([
       {
         ...message('m1', 2, 'Parcours du jour : les berges'),

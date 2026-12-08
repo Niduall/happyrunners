@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { GifPicker } from './GifPicker'
 import { searchGifs } from '../services/gifs'
@@ -102,6 +102,56 @@ describe('GifPicker — tendances et recherche', () => {
       await screen.findByRole('button', { name: /Hello/ })
     ).toBeInTheDocument()
     expect(mockSearch).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('GifPicker — pas de zoom sur mobile', () => {
+  it('laisse le champ à 16 px et ne prend pas le focus tout seul', () => {
+    renderPicker()
+
+    const field = screen.getByLabelText('Rechercher un GIF')
+    // Sous 16 px, Safari iOS zoome sur le champ et la page reste agrandie.
+    expect(field).toHaveClass('text-base')
+    expect(field).not.toHaveFocus()
+  })
+})
+
+describe('GifPicker — feuille mobile', () => {
+  it('épouse la zone visible au-dessus du clavier', () => {
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      value: {
+        height: 420,
+        offsetTop: 100,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    })
+
+    try {
+      renderPicker()
+      const sheet = screen.getByRole('dialog', {
+        name: 'Choisir un GIF',
+      }).parentElement as HTMLElement
+
+      expect(sheet).toHaveStyle({ top: '100px', height: '420px' })
+    } finally {
+      Object.defineProperty(window, 'visualViewport', {
+        configurable: true,
+        value: undefined,
+      })
+    }
+  })
+
+  it('ferme au clic sur le fond', () => {
+    const { onClose } = renderPicker()
+    const sheet = screen.getByRole('dialog', {
+      name: 'Choisir un GIF',
+    }).parentElement as HTMLElement
+
+    fireEvent.click(sheet)
+
+    expect(onClose).toHaveBeenCalled()
   })
 })
 

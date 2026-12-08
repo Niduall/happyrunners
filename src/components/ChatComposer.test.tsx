@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { ChatComposer } from './ChatComposer'
+import {
+  getChatComposerActive,
+  setChatComposerActive,
+} from '../services/chatComposerActivity'
 
 const GIF_URL =
   'https://static.klipy.com/ii/935d7ab9d8c6202580a668421940ec81/14/af/y6iepZM7.gif'
@@ -35,7 +39,7 @@ function setup(overrides: Partial<Parameters<typeof ChatComposer>[0]> = {}) {
   const onSend = vi.fn().mockResolvedValue(true)
   const onIdentify = vi.fn()
 
-  render(
+  const view = render(
     <ChatComposer
       canWrite
       onSend={onSend}
@@ -44,7 +48,12 @@ function setup(overrides: Partial<Parameters<typeof ChatComposer>[0]> = {}) {
     />
   )
 
-  return { onSend, onIdentify, textarea: screen.getByLabelText('Ton message') }
+  return {
+    onSend,
+    onIdentify,
+    textarea: screen.getByLabelText('Ton message'),
+    unmount: view.unmount,
+  }
 }
 
 describe('ChatComposer — envoi', () => {
@@ -207,5 +216,54 @@ describe('ChatComposer — GIF', () => {
     const banner = screen.getByRole('status')
     expect(within(banner).getByText('GIF')).toBeInTheDocument()
     expect(within(banner).queryByText(GIF_URL)).not.toBeInTheDocument()
+  })
+})
+
+describe('ChatComposer — clavier mobile', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_KLIPY_API_KEY', 'cle-de-test')
+    setChatComposerActive(false)
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    setChatComposerActive(false)
+  })
+
+  it('signale la saisie quand le champ prend le focus', () => {
+    const { textarea } = setup()
+
+    act(() => textarea.focus())
+
+    expect(getChatComposerActive()).toBe(true)
+  })
+
+  it('reste actif quand le focus passe au sélecteur de GIF', () => {
+    const { textarea } = setup()
+
+    act(() => textarea.focus())
+    act(() =>
+      screen.getByRole('button', { name: 'Choisir un GIF' }).focus()
+    )
+
+    expect(getChatComposerActive()).toBe(true)
+  })
+
+  it('libère la barre quand le focus quitte le composeur', () => {
+    const { textarea } = setup()
+
+    act(() => textarea.focus())
+    act(() => textarea.blur())
+
+    expect(getChatComposerActive()).toBe(false)
+  })
+
+  it('libère la barre au démontage de la page', () => {
+    const { textarea, unmount } = setup()
+
+    act(() => textarea.focus())
+    unmount()
+
+    expect(getChatComposerActive()).toBe(false)
   })
 })

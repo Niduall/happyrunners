@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, act } from '@testing-library/react'
+import { render, screen, waitFor, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../hooks/useAuth'
@@ -50,6 +50,7 @@ function renderChat() {
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
+  setChatComposerActive(false)
   mockGet.mockResolvedValue([])
   mockPurge.mockResolvedValue(undefined)
   mockPin.mockResolvedValue(undefined)
@@ -173,6 +174,106 @@ describe('Chat — clavier mobile', () => {
     unmount()
 
     expect(document.body.style.overflow).toBe('')
+  })
+})
+
+describe('Chat — le fil reste au bas', () => {
+  function setScrollMetrics(
+    element: HTMLElement,
+    scrollHeight: number,
+    clientHeight: number
+  ) {
+    Object.defineProperty(element, 'scrollHeight', {
+      configurable: true,
+      value: scrollHeight,
+    })
+    Object.defineProperty(element, 'clientHeight', {
+      configurable: true,
+      value: clientHeight,
+    })
+  }
+
+  function installViewport(height: number) {
+    const listeners = new Map<string, Set<() => void>>()
+    const viewport = {
+      height,
+      offsetTop: 0,
+      addEventListener: vi.fn((type: string, listener: () => void) => {
+        if (!listeners.has(type)) listeners.set(type, new Set())
+        listeners.get(type)?.add(listener)
+      }),
+      removeEventListener: vi.fn((type: string, listener: () => void) => {
+        listeners.get(type)?.delete(listener)
+      }),
+    }
+
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      value: viewport,
+    })
+
+    return {
+      viewport,
+      resize(nextHeight: number) {
+        viewport.height = nextHeight
+        for (const listener of listeners.get('resize') ?? []) listener()
+      },
+      restore() {
+        Object.defineProperty(window, 'visualViewport', {
+          configurable: true,
+          value: undefined,
+        })
+      },
+    }
+  }
+
+  it('recale le dernier message quand on commence à écrire', async () => {
+    mockGet.mockResolvedValue([message('m1', 2, 'Bonjour')])
+    renderChat()
+    const log = await screen.findByRole('log')
+    setScrollMetrics(log, 1200, 0)
+    log.scrollTop = 0
+
+    act(() => setChatComposerActive(true))
+
+    expect(log.scrollTop).toBe(1200)
+    setChatComposerActive(false)
+  })
+
+  it('garde le bas quand le clavier réduit la hauteur visible', async () => {
+    const fake = installViewport(900)
+
+    try {
+      mockGet.mockResolvedValue([message('m1', 2, 'Bonjour')])
+      renderChat()
+      const log = await screen.findByRole('log')
+      setScrollMetrics(log, 1400, 0)
+
+      act(() => fake.resize(420))
+
+      expect(log.scrollTop).toBe(1400)
+    } finally {
+      fake.restore()
+    }
+  })
+
+  it('ne vole pas le défilement de quelqu’un qui lit plus haut', async () => {
+    const fake = installViewport(900)
+
+    try {
+      mockGet.mockResolvedValue([message('m1', 2, 'Bonjour')])
+      renderChat()
+      const log = await screen.findByRole('log')
+      setScrollMetrics(log, 1400, 400)
+      log.scrollTop = 0
+      fireEvent.scroll(log)
+
+      act(() => fake.resize(420))
+
+      expect(log.scrollTop).toBe(0)
+    } finally {
+      fake.restore()
+    }
   })
 })
 

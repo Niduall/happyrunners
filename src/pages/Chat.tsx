@@ -56,11 +56,14 @@ export function Chat() {
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null)
   const initialScrollRef = useRef(true)
   const previousCountRef = useRef(0)
+  /** Le fil était-il collé au bas avant le changement de hauteur ? */
+  const atBottomRef = useRef(true)
 
   const scrollToBottom = useCallback(() => {
     const element = listRef.current
     if (!element) return
     element.scrollTop = element.scrollHeight
+    atBottomRef.current = true
     setHasNew(false)
   }, [])
 
@@ -98,6 +101,14 @@ export function Chat() {
 
     previousCountRef.current = messages.length
   }, [messages, me, loading, scrollToBottom])
+
+  // Le clavier réduit la hauteur visible : le fil gardait son ancien décalage
+  // et le dernier message passait sous le composeur. On le recale au bas dès
+  // qu'on écrit (ou si on y était déjà quand la fenêtre change de taille).
+  useLayoutEffect(() => {
+    if (loading) return
+    if (composing || atBottomRef.current) scrollToBottom()
+  }, [composing, viewport?.height, viewport?.offsetTop, loading, scrollToBottom])
 
   // Le chat ouvert vaut lecture : la pastille de l'accueil doit s'éteindre.
   useEffect(() => {
@@ -212,6 +223,13 @@ export function Chat() {
         aria-live="polite"
         aria-label="Messages du groupe"
         className="flex-1 overflow-y-auto"
+        onScroll={() => {
+          const element = listRef.current
+          if (!element) return
+          atBottomRef.current =
+            element.scrollHeight - element.scrollTop - element.clientHeight <
+            FOLLOW_THRESHOLD_PX
+        }}
       >
         <div className="mx-auto max-w-3xl space-y-3 px-4 py-4">
           {loading && messages.length === 0 && (

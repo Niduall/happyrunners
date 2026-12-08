@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { WhatsNew } from './WhatsNew'
-import { WHATS_NEW_VERSION } from '../config/whatsNew'
+import { WHATS_NEW, WHATS_NEW_VERSION } from '../config/whatsNew'
 
 beforeEach(() => {
   localStorage.clear()
@@ -15,7 +15,7 @@ describe('WhatsNew — pastille des nouveautés', () => {
     expect(
       screen.getByRole('button', { name: /Nouveautés/ })
     ).toBeInTheDocument()
-    expect(screen.getByText('Une barre pour naviguer')).toBeInTheDocument()
+    expect(screen.getByText(WHATS_NEW[0].title)).toBeInTheDocument()
   })
 
   it('ouvre la liste et marque le lot comme lu', async () => {

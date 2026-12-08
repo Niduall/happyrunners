@@ -13,7 +13,7 @@ export interface WhatsNewEntry {
  * changer la version ne notifie personne : c'est volontaire, la version est
  * le signal de déploiement, pas la liste elle-même.
  */
-export const WHATS_NEW_VERSION = '2026-12-07'
+export const WHATS_NEW_VERSION = '2026-12-08'
 
 /**
  * Les changements visibles, du plus récent au plus ancien. On écrit ce que la
@@ -21,6 +21,13 @@ export const WHATS_NEW_VERSION = '2026-12-07'
  * plutôt que « composant ParcoursVoteRow ».
  */
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: '2026-12-08-gif',
+    date: '8 décembre 2026',
+    title: 'Des GIF dans les messages',
+    description:
+      'Le bouton GIF ouvre un sélecteur : cherche ou pioche dans les tendances, et le GIF part directement dans le fil.',
+  },
   {
     id: '2026-12-07-navigation',
     date: '7 décembre 2026',

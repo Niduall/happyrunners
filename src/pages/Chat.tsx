@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useMessages } from '../hooks/useMessages'
 import { useProfiles } from '../hooks/useProfiles'
 import { groupMessagesByDay, type ReplyTarget } from '../services/messages'
+import { messagePreview } from '../services/gifs'
 import { Button } from '../components/ui/Button'
 import { ChatMessageBubble } from '../components/ChatMessageBubble'
 import { ChatComposer } from '../components/ChatComposer'
@@ -156,7 +157,7 @@ export function Chat() {
                 Message épinglé · {names.get(pinned.user_number) ?? 'Quelqu’un'}
               </span>
               <span className="block truncate text-sm text-gray-700">
-                {pinned.body}
+                {messagePreview(pinned.body)}
               </span>
             </button>
             <button

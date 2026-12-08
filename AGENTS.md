@@ -72,6 +72,7 @@ npm run build      # 0 erreur TypeScript
 | `src/hooks/useOfflineStatus.ts` | lecture de cet état dans React (`useSyncExternalStore`) |
 | `src/components/OfflineBanner.tsx` | bandeau « Hors ligne · dernières données du … » |
 | `src/services/gpxParser.ts` | GPX (XML + JSON Strava) |
+| `src/services/gifs.ts` | GIF KLIPY : validation d'URL, lecture de la réponse, recherche (clé publique) |
 | `src/services/weatherApi.ts` | Open-Meteo (16 jours, sans clé) |
 | `src/services/weatherCode.ts` | Codes WMO → emoji |
 | `src/components/Auth.tsx` | `LoginForm` |
@@ -89,8 +90,9 @@ npm run build      # 0 erreur TypeScript
 | `src/hooks/useLastRun.ts` | sortie encore déclarable pour le rappel de l'accueil + « je n'ai pas couru » |
 | `src/components/DeclareRunModal.tsx` | déclaration du parcours personnel (liste ou « autre ») |
 | `src/components/RunHistoryRow.tsx` | ligne de sortie déclarée, tracé déplié et chargé à la demande |
-| `src/components/ChatComposer.tsx` | saisie du chat (Entrée envoie, Maj+Entrée à la ligne) |
-| `src/components/ChatMessageBubble.tsx` | bulle, état d'envoi, suppression par l'auteur |
+| `src/components/ChatComposer.tsx` | saisie du chat (Entrée envoie, Maj+Entrée à la ligne) ; bouton GIF si la clé KLIPY est configurée |
+| `src/components/GifPicker.tsx` | sélecteur de GIF KLIPY : tendances, recherche, attribution |
+| `src/components/ChatMessageBubble.tsx` | bulle, état d'envoi, suppression par l'auteur, rendu d'un GIF |
 | `src/components/BottomNav.tsx` | barre de navigation basse : Accueil, Historique, Ligue, Messages + pastille de non-lus |
 | `src/components/RequireUser.tsx` | réserve une route aux personnes connectées (redirige vers `/`) |
 | `src/pages/Admin.tsx` | console admin : réinitialiser ou retirer le PIN d'une personne |
@@ -201,6 +203,24 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
 - **Deux prénoms identiques** : ajouter l'initiale du nom (« Julie D. »,
   « Julie M. ») uniquement quand le prénom est en double. Ne pas afficher le
   nom complet en permanence : le groupe se connaît.
+- **Un GIF est un message dont le corps est l'URL du fichier.** Rien de plus
+  en base : il suit la même purge de 30 jours, la même suppression et les
+  mêmes réactions qu'un texte. Seuls les fichiers servis par KLIPY
+  (`static.klipy.com`, `static.klipy.co`) sont rendus en image ; une URL
+  d'un autre hôte reste du texte, pour ne pas faire fuiter l'adresse IP des
+  lecteurs vers un serveur inconnu. `isGifUrl` et `messagePreview` vivent dans
+  `services/gifs.ts`.
+- **Tenor n'existe plus.** Son API s'est arrêtée le 30 juin 2026 ; KLIPY la
+  remplace. La clé (`VITE_KLIPY_API_KEY`) est publique et voyage dans l'URL,
+  donc dans le bundle : c'est une limite de débit, pas un secret. La définir
+  dans Vercel ; **sans clé, le bouton GIF est masqué** plutôt que d'ouvrir un
+  sélecteur cassé. La clé de test KLIPY est gratuite (100 appels/h) ; la clé
+  de production s'obtient dans le Partner Panel.
+- **Le sélecteur ne bloque pas la saisie** : il flotte au-dessus du
+  composeur, se ferme au clic extérieur ou par Échap, et le brouillon texte
+  reste intact quand on envoie un GIF. La recherche est temporisée (350 ms) et
+  la requête précédente est annulée à chaque frappe. Le crédit « GIF par
+  KLIPY » est obligatoire dans le sélecteur.
 - **La saisie du chat est à 16 px sur mobile** (`text-base sm:text-sm`) :
   en dessous, Safari iOS zoome automatiquement sur le champ et la page reste
   agrandie. Ne pas repasser le champ en `text-sm` sans le préfixe responsive.
@@ -933,6 +953,7 @@ mardi. Ne pas le réintroduire.
 | `VITE_SUPABASE_URL` | Oui | Supabase project URL |
 | `VITE_SUPABASE_ANON_KEY` | Oui | Supabase anon key (**régénérable** — copier depuis le dashboard si "Invalid API key") |
 | `VITE_VAPID_PUBLIC_KEY` | Pour le push | Clé publique VAPID ; sans elle, l'écran Notifications affiche « non configuré » |
+| `VITE_KLIPY_API_KEY` | Pour les GIF | Clé d'app KLIPY (gratuite) ; sans elle, le bouton GIF du chat reste masqué |
 | ~~`VITE_OPENWEATHER_API_KEY`~~ | **Supprimé** | Open-Meteo n'a pas besoin de clé |
 
 Secrets **serveur** (Supabase Edge Functions, jamais dans Vercel ni dans le
@@ -1083,6 +1104,10 @@ Fichiers à connaître (liste **non exhaustive** — `ls src/**/*.test.*` pour l
 | `src/services/supabaseService.offline.test.ts` | les lectures servent le cache hors ligne sans appel réseau |
 | `src/services/gpxParser.test.ts` | XML/JSON GPX, distance, dénivelé, simplification, bounds |
 | `src/services/messages.test.ts` | fenêtre 30 j, validation, regroupement par jour, non-lus |
+| `src/services/gifs.test.ts` | URLs KLIPY acceptées, lecteur de réponse, recherche/tendances, erreur HTTP, absence de clé |
+| `src/components/GifPicker.test.tsx` | tendances, recherche temporisée, vide, erreur + réessai, choix, fermeture |
+| `src/components/ChatComposer.test.tsx` | envoi, longueur, lecture seule, réponse citée, GIF sans perdre le brouillon |
+| `src/components/ChatMessageBubble.test.tsx` | bulle, états d'envoi, réactions, réponses, GIF rendu en image |
 | `src/services/reactions.test.ts` | catalogue : clés uniques au format de la base, catalogue ↔ emoji/libellés, recherche sans accents, ordre |
 | `src/services/reactionSummary.test.ts` | résumé des pastilles : nombre, égalités, clé inconnue, « la mienne », auteurs triés |
 | `src/services/lastSeen.test.ts` | trace de passage : une écriture par jour et par personne, stockage illisible ou plein |

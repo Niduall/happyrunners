@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Send, X } from 'lucide-react'
 import { Button } from './ui/Button'
+import { GifPicker } from './GifPicker'
+import { isGifPickerEnabled, messagePreview } from '../services/gifs'
 import {
   MAX_MESSAGE_LENGTH,
   isValidMessageBody,
@@ -38,8 +40,11 @@ export function ChatComposer({
 }: ChatComposerProps) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
+  const [gifOpen, setGifOpen] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const composerRef = useRef<HTMLDivElement>(null)
 
+  const gifEnabled = isGifPickerEnabled()
   const body = normalizeMessageBody(text)
   const tooLong = body.length > MAX_MESSAGE_LENGTH
   const canSend = canWrite && isValidMessageBody(text) && !sending
@@ -58,6 +63,31 @@ export function ChatComposer({
     if (replyTo) textareaRef.current?.focus()
   }, [replyTo])
 
+  // Fermeture du sélecteur de GIF au clic extérieur et par Échap : il flotte
+  // au-dessus du fil, un tap sur les messages doit le refermer.
+  useEffect(() => {
+    if (!gifOpen) return
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (!composerRef.current?.contains(event.target as Node)) {
+        setGifOpen(false)
+      }
+    }
+
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setGifOpen(false)
+      textareaRef.current?.focus()
+    }
+
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [gifOpen])
+
   const cancelReply = () => {
     onCancelReply?.()
     textareaRef.current?.focus()
@@ -65,11 +95,27 @@ export function ChatComposer({
 
   const submit = async () => {
     if (!canSend) return
+    setGifOpen(false)
     setSending(true)
     await onSend(body)
     setSending(false)
     setText('')
     textareaRef.current?.focus()
+  }
+
+  // Un GIF part tout de suite, comme dans les messageries : pas d'étape de
+  // confirmation. Le brouillon texte éventuel reste dans la zone, il n'est
+  // pas avalé par le choix du GIF.
+  const sendGif = async (url: string) => {
+    if (!canWrite || sending) return
+    setGifOpen(false)
+    setSending(true)
+    try {
+      await onSend(url)
+    } finally {
+      setSending(false)
+      textareaRef.current?.focus()
+    }
   }
 
   const handleSubmit = (event: FormEvent) => {
@@ -97,73 +143,101 @@ export function ChatComposer({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-      {replyTo && (
-        <div
-          role="status"
-          className="flex items-start gap-2 rounded-lg border-l-2 border-accent bg-accent/5 px-3 py-2"
-        >
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-accent">
-              Réponse à {replyToName ?? 'quelqu’un'}
-            </p>
-            <p className="mt-0.5 line-clamp-2 whitespace-pre-wrap break-words text-xs text-gray-600">
-              {replyTo.body}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={cancelReply}
-            aria-label="Annuler la réponse"
-            className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-500 after:absolute after:-inset-1.5 after:content-[''] hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+    <div ref={composerRef} className="relative">
+      {gifOpen && gifEnabled && (
+        <div className="absolute bottom-full left-0 right-0 z-30 mb-2">
+          <GifPicker
+            onSelect={(url) => void sendGif(url)}
+            onClose={() => {
+              setGifOpen(false)
+              textareaRef.current?.focus()
+            }}
+          />
         </div>
       )}
 
-      <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1">
-          <label htmlFor="chat-message" className="sr-only">
-            Ton message
-          </label>
-          <textarea
-            id="chat-message"
-            ref={textareaRef}
-            rows={1}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Écris un message…"
-            aria-describedby={tooLong ? 'chat-message-compteur' : undefined}
-            className="w-full resize-none rounded-xl border border-gray-200 bg-white px-3 py-2 text-base text-gray-900 placeholder:text-gray-500 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 sm:text-sm"
-          />
-          {(body.length > 400 || tooLong) && (
-            <p
-              id="chat-message-compteur"
-              role={tooLong ? 'alert' : undefined}
-              className={cn(
-                'mt-1 text-right text-xs',
-                tooLong ? 'text-error' : 'text-gray-500'
-              )}
+      <form onSubmit={handleSubmit} className="flex flex-col gap-2">
+        {replyTo && (
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-lg border-l-2 border-accent bg-accent/5 px-3 py-2"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-medium text-accent">
+                Réponse à {replyToName ?? 'quelqu’un'}
+              </p>
+              <p className="mt-0.5 line-clamp-2 whitespace-pre-wrap break-words text-xs text-gray-600">
+                {messagePreview(replyTo.body)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={cancelReply}
+              aria-label="Annuler la réponse"
+              className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-500 after:absolute after:-inset-1.5 after:content-[''] hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
-              {body.length}/{MAX_MESSAGE_LENGTH}
-            </p>
-          )}
-        </div>
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
-        <Button
-          type="submit"
-          variant="accent"
-          size="sm"
-          disabled={!canSend}
-          aria-label="Envoyer le message"
-          className="shrink-0"
-        >
-          <Send className="w-4 h-4" />
-          <span className="hidden sm:inline">Envoyer</span>
-        </Button>
-      </div>
-    </form>
+        <div className="flex items-end gap-2">
+          {gifEnabled && (
+            <button
+              type="button"
+              onClick={() => setGifOpen((open) => !open)}
+              aria-label="Choisir un GIF"
+              aria-haspopup="dialog"
+              aria-expanded={gifOpen}
+              disabled={sending}
+              className="flex h-10 shrink-0 items-center rounded-xl border border-gray-200 bg-white px-2.5 text-xs font-semibold text-gray-600 transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50"
+            >
+              GIF
+            </button>
+          )}
+
+          <div className="min-w-0 flex-1">
+            <label htmlFor="chat-message" className="sr-only">
+              Ton message
+            </label>
+            <textarea
+              id="chat-message"
+              ref={textareaRef}
+              rows={1}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Écris un message…"
+              aria-describedby={tooLong ? 'chat-message-compteur' : undefined}
+              className="w-full resize-none rounded-xl border border-gray-200 bg-white px-3 py-2 text-base text-gray-900 placeholder:text-gray-500 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 sm:text-sm"
+            />
+            {(body.length > 400 || tooLong) && (
+              <p
+                id="chat-message-compteur"
+                role={tooLong ? 'alert' : undefined}
+                className={cn(
+                  'mt-1 text-right text-xs',
+                  tooLong ? 'text-error' : 'text-gray-500'
+                )}
+              >
+                {body.length}/{MAX_MESSAGE_LENGTH}
+              </p>
+            )}
+          </div>
+
+          <Button
+            type="submit"
+            variant="accent"
+            size="sm"
+            disabled={!canSend}
+            aria-label="Envoyer le message"
+            className="shrink-0"
+          >
+            <Send className="w-4 h-4" />
+            <span className="hidden sm:inline">Envoyer</span>
+          </Button>
+        </div>
+      </form>
+    </div>
   )
 }

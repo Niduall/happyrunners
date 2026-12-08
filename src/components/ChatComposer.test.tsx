@@ -1,6 +1,35 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { ChatComposer } from './ChatComposer'
+
+const GIF_URL =
+  'https://static.klipy.com/ii/935d7ab9d8c6202580a668421940ec81/14/af/y6iepZM7.gif'
+
+vi.mock('./GifPicker', () => ({
+  GifPicker: ({
+    onSelect,
+    onClose,
+  }: {
+    onSelect: (url: string) => void
+    onClose: () => void
+  }) => (
+    <div role="dialog" aria-label="Choisir un GIF">
+      <button
+        type="button"
+        onClick={() =>
+          onSelect(
+            'https://static.klipy.com/ii/935d7ab9d8c6202580a668421940ec81/14/af/y6iepZM7.gif'
+          )
+        }
+      >
+        Choisir Hello
+      </button>
+      <button type="button" onClick={onClose}>
+        Fermer
+      </button>
+    </div>
+  ),
+}))
 
 function setup(overrides: Partial<Parameters<typeof ChatComposer>[0]> = {}) {
   const onSend = vi.fn().mockResolvedValue(true)
@@ -125,5 +154,58 @@ describe('ChatComposer — réponse citée', () => {
     expect(
       screen.queryByRole('button', { name: 'Annuler la réponse' })
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('ChatComposer — GIF', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_KLIPY_API_KEY', 'cle-de-test')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('masque le bouton quand aucune clé n’est configurée', () => {
+    vi.stubEnv('VITE_KLIPY_API_KEY', '')
+
+    setup()
+
+    expect(
+      screen.queryByRole('button', { name: 'Choisir un GIF' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('envoie le GIF choisi sans vider le brouillon', async () => {
+    const { onSend, textarea } = setup()
+    fireEvent.change(textarea, { target: { value: 'mon brouillon' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choisir un GIF' }))
+    expect(
+      screen.getByRole('dialog', { name: 'Choisir un GIF' })
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choisir Hello' }))
+
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(GIF_URL))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(textarea).toHaveValue('mon brouillon')
+  })
+
+  it('ferme le sélecteur avec Échap', () => {
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Choisir un GIF' }))
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('affiche « GIF » dans la citation au lieu de l’URL', () => {
+    setup({ replyTo: { id: 'm1', body: GIF_URL, userNumber: 2 } })
+
+    const banner = screen.getByRole('status')
+    expect(within(banner).getByText('GIF')).toBeInTheDocument()
+    expect(within(banner).queryByText(GIF_URL)).not.toBeInTheDocument()
   })
 })

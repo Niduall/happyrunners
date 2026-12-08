@@ -1,6 +1,6 @@
 # Feuille de route — HappyRunners
 
-Dernière mise à jour : **4 décembre 2026**
+Dernière mise à jour : **8 décembre 2026**
 
 Cette feuille de route garde les idées d’amélioration et les fonctionnalités
 envisagées, avec leur priorité et leur coût. Elle ne remplace pas `AGENTS.md`
@@ -135,6 +135,12 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 |---|---|---|---|
 | **Tracé d'une sortie « autre »** | Un GPX joint ne gardait que la distance et le D+ : le tracé était lu puis jeté. Il est maintenant conservé, simplifié (un point tous les 15 m, 2 000 au maximum) dans `weekly_runs.points`. L'historique déplie la carte depuis la ligne, qui charge les coordonnées seulement à l'ouverture ; les listes ne portent que `has_trace`. Corriger les chiffres préserve le tracé, passer à un parcours de la liste l'efface. Migration appliquée d'abord sur la base de test. | M | ✅ Livré |
 
+## Livré — GIF dans les messages (8 décembre 2026)
+
+| Tâche | Pourquoi | Effort | État |
+|---|---|---|---|
+| **GIF dans le chat** | Un bouton GIF ouvre un sélecteur KLIPY (tendances et recherche) au-dessus du composeur. Le GIF est un message dont le corps est l'URL du fichier : aucune migration, même purge de 30 jours, même suppression, mêmes réactions. Seuls les fichiers servis par KLIPY sont rendus en image ; une URL d'un autre hôte reste du texte. Le bouton reste masqué sans `VITE_KLIPY_API_KEY`. Tenor ayant fermé son API le 30 juin 2026, KLIPY le remplace ; sa clé de test est gratuite (100 appels/h), la clé de production s'obtient dans le Partner Panel. | S/M | ✅ Livré |
+
 ## À faire ensuite
 
 ### Priorité 3 — selon le besoin réel
@@ -142,7 +148,6 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 | Idée | Détail | Effort |
 |---|---|---|
 | **Fusion des doublons de profil** | Console admin : repérer deux profils créés pour la même personne. Opération sensible (votes, réactions, présences à reporter). | M |
-| **GIF dans les messages** | Un bouton dans le composeur pour envoyer un GIF. Deux pistes : picker Tenor/Giphy (URL stockée, choix large, clé publique et requête tierce) ou petite bibliothèque de GIFs servie par l'app (zéro dépendance, choix fermé). Dans les deux cas : migration (`gif_url`, corps vide autorisé), rendu borné dans la bulle, tests d'envoi et de suppression. | S/M |
 
 ## Exploré plus tard — montres et plateformes
 

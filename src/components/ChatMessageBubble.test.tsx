@@ -22,6 +22,9 @@ function message(overrides: Partial<ChatMessage> = {}): ChatMessage {
 
 const noop = () => {}
 
+const GIF_URL =
+  'https://static.klipy.com/ii/935d7ab9d8c6202580a668421940ec81/14/af/y6iepZM7.gif'
+
 const NAMES = new Map<number, string>([
   [1, 'Moi'],
   [2, 'Ada'],
@@ -97,6 +100,29 @@ describe('ChatMessageBubble — affichage', () => {
     setup({ grouped: true })
 
     expect(screen.queryByText('A')).not.toBeInTheDocument()
+  })
+
+  it('affiche un GIF en image au lieu de son URL', () => {
+    setup({ message: message({ body: GIF_URL }) })
+
+    expect(screen.getByRole('img', { name: 'GIF' })).toHaveAttribute(
+      'src',
+      GIF_URL
+    )
+    expect(screen.queryByText(GIF_URL)).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', {
+        name: 'Ouvrir le GIF dans un nouvel onglet',
+      })
+    ).toHaveAttribute('href', GIF_URL)
+    expect(screen.getByText('10:00')).toBeInTheDocument()
+  })
+
+  it('laisse une URL de GIF au milieu d’un texte comme texte', () => {
+    setup({ message: message({ body: `regarde ${GIF_URL}` }) })
+
+    expect(screen.getByText(`regarde ${GIF_URL}`)).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'GIF' })).not.toBeInTheDocument()
   })
 })
 
@@ -515,6 +541,18 @@ describe('ChatMessageBubble — réponse citée', () => {
 
     expect(screen.getByText('Message cité')).toBeInTheDocument()
     expect(screen.getByText('Texte conservé')).toBeInTheDocument()
+  })
+
+  it('résume un GIF cité sans afficher son URL', () => {
+    setup({
+      message: message({
+        reply_to_body: GIF_URL,
+        reply_to_user_number: 3,
+      }),
+    })
+
+    expect(screen.getByText('GIF')).toBeInTheDocument()
+    expect(screen.queryByText(GIF_URL)).not.toBeInTheDocument()
   })
 
   it('propose de répondre depuis la palette et la referme', () => {

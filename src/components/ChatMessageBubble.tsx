@@ -14,6 +14,7 @@ import {
   REACTION_LABELS,
 } from '../services/reactions'
 import { summarizeReactions } from '../services/reactionSummary'
+import { isGifUrl, messagePreview } from '../services/gifs'
 import { formatMessageTime } from '../services/messages'
 import type { ReactionKey } from '../types/supabase'
 import { cn } from '../lib/utils'
@@ -90,6 +91,7 @@ export function ChatMessageBubble({
   // peut pas porter de réaction.
   const canReact = !message.status
   const isPinned = Boolean(message.pinned_at)
+  const isGif = isGifUrl(message.body)
 
   const [pickerOpen, setPickerOpen] = useState(false)
   const [pickerExpanded, setPickerExpanded] = useState(false)
@@ -424,25 +426,50 @@ export function ChatMessageBubble({
                   {replyAuthor}
                 </p>
                 <p className="line-clamp-2 whitespace-pre-wrap break-words">
-                  {message.reply_to_body}
+                  {messagePreview(message.reply_to_body)}
                 </p>
               </div>
             )}
 
-            <span className="whitespace-pre-wrap break-words">
-              {message.body}
-            </span>
-            <span
-              className={cn(
-                // Métadonnée : 10 px, seule exception à la règle des 12 px.
-                // Elle flotte sur la dernière ligne, comme sur WhatsApp : sa
-                // place est réservée à droite du texte, sans seconde ligne.
-                'float-right ml-2 mt-1 translate-y-0.5 text-[10px] leading-none',
-                isMine ? 'text-white' : 'text-gray-500'
-              )}
-            >
-              {formatMessageTime(message.created_at)}
-            </span>
+            {isGif ? (
+              <div className="relative">
+                <a
+                  href={message.body}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Ouvrir le GIF dans un nouvel onglet"
+                  className="block"
+                >
+                  <img
+                    src={message.body}
+                    alt="GIF"
+                    loading="lazy"
+                    draggable={false}
+                    className="max-h-60 w-auto max-w-full rounded-xl"
+                  />
+                </a>
+                <span className="pointer-events-none absolute bottom-1 right-1 rounded bg-black/55 px-1 py-0.5 text-[10px] leading-none text-white">
+                  {formatMessageTime(message.created_at)}
+                </span>
+              </div>
+            ) : (
+              <>
+                <span className="whitespace-pre-wrap break-words">
+                  {message.body}
+                </span>
+                <span
+                  className={cn(
+                    // Métadonnée : 10 px, seule exception à la règle des 12 px.
+                    // Elle flotte sur la dernière ligne, comme sur WhatsApp : sa
+                    // place est réservée à droite du texte, sans seconde ligne.
+                    'float-right ml-2 mt-1 translate-y-0.5 text-[10px] leading-none',
+                    isMine ? 'text-white' : 'text-gray-500'
+                  )}
+                >
+                  {formatMessageTime(message.created_at)}
+                </span>
+              </>
+            )}
           </div>
 
           {canReact && !isMine && (

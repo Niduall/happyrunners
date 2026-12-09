@@ -12,6 +12,7 @@ import { cn } from '../lib/utils'
 import {
   formatElevation,
   formatKm,
+  formatPace,
   isEmptyWeek,
   type HistoryPerson,
   type HistoryWeek,
@@ -325,6 +326,16 @@ export function History() {
             detail="cumul connu"
           />
         </div>
+
+        {stats.averagePaceSecondsPerKm != null && (
+          <p className="text-sm text-gray-600">
+            Allure moyenne :{' '}
+            <span className="font-medium text-gray-900">
+              {formatPace(stats.averagePaceSecondsPerKm)}
+            </span>{' '}
+            sur les sorties où la distance et le temps sont connus.
+          </p>
+        )}
 
         {!loading && weeks.length > 0 && (
           <p className="text-sm text-gray-600">

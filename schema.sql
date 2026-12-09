@@ -295,6 +295,14 @@ CREATE TABLE IF NOT EXISTS weekly_runs (
                       CHECK (distance_km IS NULL OR distance_km >= 0),
   elevation_gain_m  numeric
                       CHECK (elevation_gain_m IS NULL OR elevation_gain_m >= 0),
+  -- Temps de course en secondes (facultatif). NULL = inconnu ; jamais 0.
+  -- Sert à calculer l'allure (`min/km`) et peut être pré-rempli par un GPX
+  -- horodaté. Borne haute : une sortie du club, pas une activité multi-jours.
+  duration_seconds  integer
+                      CHECK (
+                        duration_seconds IS NULL
+                        OR duration_seconds BETWEEN 1 AND 86400
+                      ),
   -- Tracé simplifié d'une sortie « autre » ([{lat,lng}, …]) ; [] = aucun.
   -- Même format que `parcours.points`, borné à 2 000 points.
   points            jsonb   NOT NULL DEFAULT '[]'::jsonb

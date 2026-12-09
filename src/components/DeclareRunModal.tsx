@@ -2,7 +2,7 @@ import { useEffect, useState, type ChangeEvent } from 'react'
 import { Upload } from 'lucide-react'
 import { Button } from './ui/Button'
 import { Input } from './ui/Input'
-import { parseGPX } from '../services/gpxParser'
+import { parseGPX, durationSecondsFromPoints, MAX_RUN_DURATION_SECONDS } from '../services/gpxParser'
 import { simplifyTrace } from '../services/trace'
 import type { RunChoice } from '../hooks/useHistory'
 import type {
@@ -27,6 +27,8 @@ const MAX_ELEVATION_M = 20_000
 interface ImportedRun {
   distanceKm: number
   elevationGainM: number | null
+  /** Temps lu dans les dates du fichier, `null` s'il n'est pas horodaté. */
+  durationSeconds: number | null
   name: string
   points: GPXPoint[]
 }
@@ -50,6 +52,54 @@ function inputValue(value: number | null | undefined): string {
 }
 
 /**
+ * Trois champs (heures, minutes, secondes) → durée en secondes.
+ *
+ * Les trois vides valent `null` (temps non renseigné). Un champ vide au milieu
+ * vaut 0 : « 1 h » sans minutes est une saisie normale. Minutes et secondes
+ * sont bornées à 59 ; au-delà, c'est une faute de frappe, pas un temps.
+ */
+function parseDuration(
+  hoursText: string,
+  minutesText: string,
+  secondsText: string
+): number | null | 'invalid' {
+  const hours = hoursText.trim()
+  const minutes = minutesText.trim()
+  const seconds = secondsText.trim()
+
+  if (hours === '' && minutes === '' && seconds === '') return null
+  if (
+    !/^\d{1,2}$/.test(hours || '0') ||
+    !/^\d{1,2}$/.test(minutes || '0') ||
+    !/^\d{1,2}$/.test(seconds || '0')
+  ) {
+    return 'invalid'
+  }
+
+  const h = Number(hours || '0')
+  const m = Number(minutes || '0')
+  const s = Number(seconds || '0')
+  if (m > 59 || s > 59) return 'invalid'
+
+  const total = h * 3600 + m * 60 + s
+  return total >= 1 && total <= MAX_RUN_DURATION_SECONDS ? total : 'invalid'
+}
+
+/** Durée en secondes → trois champs, tous remplis quand elle existe. */
+function splitDuration(seconds: number | null | undefined): {
+  hours: string
+  minutes: string
+  seconds: string
+} {
+  if (seconds == null) return { hours: '', minutes: '', seconds: '' }
+  return {
+    hours: String(Math.floor(seconds / 3600)),
+    minutes: String(Math.floor((seconds % 3600) / 60)),
+    seconds: String(seconds % 60),
+  }
+}
+
+/**
  * Ce dont la modale a besoin : la date, la sortie déjà déclarée et l'indice
  * du vote. Volontairement plus étroit que `HistoryWeek`, pour que l'accueil
  * puisse l'ouvrir sans reconstruire une semaine complète.
@@ -64,6 +114,7 @@ export interface DeclareRunTarget {
     source?: WeeklyRunSource
     distanceKm?: number | null
     elevationGainM?: number | null
+    durationSeconds?: number | null
   } | null
   /** Parcours le plus voté, s'il y en a un */
   votedParcoursId: string | null
@@ -132,6 +183,13 @@ export function DeclareRunModal({
   const [elevation, setElevation] = useState(() =>
     mine && !myParcoursExists ? inputValue(mine.elevationGainM) : ''
   )
+  /**
+   * Temps de course en trois champs. Il vaut pour tout parcours, y compris
+   * celui de la liste : c'est le temps de la personne, pas celui du tracé.
+   */
+  const [duration, setDuration] = useState(() =>
+    splitDuration(mine?.durationSeconds)
+  )
   /** Le fichier lu dans cette ouverture, s'il y en a un. */
   const [imported, setImported] = useState<ImportedRun | null>(null)
   const [gpxError, setGpxError] = useState('')
@@ -182,11 +240,16 @@ export function DeclareRunModal({
         parsed.elevation_gain_m == null
           ? null
           : Math.round(parsed.elevation_gain_m)
+      const durationSeconds = durationSecondsFromPoints(parsed.points)
       setDistance(inputValue(distanceKm))
       setElevation(inputValue(elevationGainM))
+      // Un fichier sans dates laisse le temps déjà saisi intact : on ne
+      // remplace pas une valeur connue par un vide.
+      if (durationSeconds != null) setDuration(splitDuration(durationSeconds))
       setImported({
         distanceKm,
         elevationGainM,
+        durationSeconds,
         name: file.name,
         points: simplifyTrace(parsed.points),
       })
@@ -208,19 +271,26 @@ export function DeclareRunModal({
    */
   const sourceFor = (
     distanceKm: number | null,
-    elevationGainM: number | null
+    elevationGainM: number | null,
+    durationSeconds: number | null
   ): WeeklyRunSource => {
     if (
       imported &&
       imported.distanceKm === distanceKm &&
-      imported.elevationGainM === elevationGainM
+      imported.elevationGainM === elevationGainM &&
+      // Un GPX sans dates ne peut pas fournir le temps : le temps saisi à la
+      // main ne doit pas, à lui seul, requalifier les chiffres du fichier.
+      (imported.durationSeconds == null ||
+        imported.durationSeconds === durationSeconds)
     ) {
       return 'gpx'
     }
     if (
       mine?.source === 'gpx' &&
       (mine.distanceKm ?? null) === distanceKm &&
-      (mine.elevationGainM ?? null) === elevationGainM
+      (mine.elevationGainM ?? null) === elevationGainM &&
+      (mine.durationSeconds == null ||
+        mine.durationSeconds === durationSeconds)
     ) {
       return 'gpx'
     }
@@ -239,6 +309,18 @@ export function DeclareRunModal({
 
     if (selected === '') {
       setFormError('Choisis ton parcours')
+      return
+    }
+
+    const durationSeconds = parseDuration(
+      duration.hours,
+      duration.minutes,
+      duration.seconds
+    )
+    if (durationSeconds === 'invalid') {
+      setFormError(
+        'Indique un temps valide (ex. : 52 min, ou 1 h 05). Minutes et secondes vont de 0 à 59.'
+      )
       return
     }
 
@@ -267,7 +349,10 @@ export function DeclareRunModal({
         parcoursName: label,
         distanceKm,
         elevationGainM,
-        source: sourceFor(distanceKm, elevationGainM),
+        // Omis quand le temps n'est pas renseigné : la base écrira NULL, et
+        // les déclarations sans chrono restent identiques à avant.
+        ...(durationSeconds != null ? { durationSeconds } : {}),
+        source: sourceFor(distanceKm, elevationGainM, durationSeconds),
         // Un nouveau fichier remplace le tracé. Sans fichier, une correction
         // ne doit pas effacer celui déjà enregistré : `undefined` le laisse
         // intact. Une nouvelle sortie sans GPX n'en a simplement pas.
@@ -287,6 +372,7 @@ export function DeclareRunModal({
       parcoursName: chosen.name,
       distanceKm: chosen.distance_km ?? null,
       elevationGainM: chosen.elevation_gain_m ?? null,
+      ...(durationSeconds != null ? { durationSeconds } : {}),
       // Un parcours de la liste porte son propre tracé : un ancien tracé
       // « autre » n'a plus de sens et serait trompeur.
       points: [],
@@ -465,7 +551,9 @@ export function DeclareRunModal({
 
               {imported ? (
                 <p className="mt-2 text-sm text-gray-700">
-                  Chiffres lus dans{' '}
+                  {imported.durationSeconds != null
+                    ? 'Chiffres et temps lus dans'
+                    : 'Chiffres lus dans'}{' '}
                   <span className="text-gray-500">{imported.name}</span> —
                   corrige-les si besoin.
                   {imported.points.length > 0 &&
@@ -473,8 +561,8 @@ export function DeclareRunModal({
                 </p>
               ) : (
                 <p className="mt-2 text-xs text-gray-500">
-                  Un fichier GPX remplit la distance et le dénivelé à ta
-                  place.
+                  Un fichier GPX remplit la distance et le dénivelé, et le
+                  temps s’il est horodaté.
                 </p>
               )}
 
@@ -486,6 +574,50 @@ export function DeclareRunModal({
             </div>
           </div>
         )}
+
+        <div>
+          <h4 className="mb-1 text-sm font-medium text-gray-700">
+            Temps de course (facultatif)
+          </h4>
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                ['hours', 'Heures', '0'],
+                ['minutes', 'Minutes', '52'],
+                ['seconds', 'Secondes', '0'],
+              ] as const
+            ).map(([field, label, placeholder]) => (
+              <div key={field}>
+                <label
+                  htmlFor={`history-duration-${field}`}
+                  className="mb-1 block text-xs text-gray-500"
+                >
+                  {label}
+                </label>
+                <Input
+                  id={`history-duration-${field}`}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={2}
+                  value={duration[field]}
+                  onChange={(event) => {
+                    setDuration((current) => ({
+                      ...current,
+                      [field]: event.target.value,
+                    }))
+                    setFormError('')
+                    setSubmitError('')
+                  }}
+                  placeholder={placeholder}
+                />
+              </div>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-gray-500">
+            Le temps de ta sortie, pas celui du parcours. Il sert à calculer
+            ton allure.
+          </p>
+        </div>
 
         {week.myRun &&
           onRetract &&

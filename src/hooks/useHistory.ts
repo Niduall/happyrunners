@@ -32,9 +32,11 @@ export interface RunChoice {
   parcoursName: string
   distanceKm: number | null
   elevationGainM: number | null
+  /** Temps de course en secondes ; absent ou null = inconnu. */
+  durationSeconds?: number | null
   /**
-   * D'où viennent la distance et le D+ : `manual` pour un parcours de la
-   * liste, `gpx` quand un fichier a été joint à une sortie « autre ».
+   * D'où viennent la distance, le D+ et le temps : `manual` pour un parcours
+   * de la liste, `gpx` quand un fichier a été joint à une sortie « autre ».
    * Absent = `manual`.
    */
   source?: WeeklyRunSource
@@ -167,6 +169,7 @@ export function useHistory(userNumber: number | null) {
           parcoursName: choice.parcoursName,
           distanceKm: choice.distanceKm,
           elevationGainM: choice.elevationGainM,
+          durationSeconds: choice.durationSeconds,
           points: choice.points,
           source: choice.source ?? 'manual',
         })

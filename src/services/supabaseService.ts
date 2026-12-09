@@ -46,7 +46,7 @@ const PARCOURS_SUMMARY_COLUMNS =
  * `getWeeklyRunPoints` va la chercher à l'ouverture.
  */
 const WEEKLY_RUN_SUMMARY_COLUMNS =
-  'week_key, user_number, parcours_id, parcours_name, source, distance_km, elevation_gain_m, declared_at, updated_at, has_trace'
+  'week_key, user_number, parcours_id, parcours_name, source, distance_km, elevation_gain_m, duration_seconds, declared_at, updated_at, has_trace'
 
 async function fetchParcours(): Promise<ParcoursSummary[]> {
   const { data, error } = await supabase
@@ -632,8 +632,8 @@ export function getAllWeeklyRuns(): Promise<WeeklyRun[]> {
  *   1. la présence de la semaine passe à « going » — quelqu'un qui a couru
  *      sans avoir répondu doit apparaître présent, sinon le tableau de la
  *      semaine contredirait l'historique ;
- *   2. la sortie est enregistrée, avec le nom, la distance et le dénivelé
- *      figés à cet instant.
+ *   2. la sortie est enregistrée, avec le nom, la distance, le dénivelé et le
+ *      temps figés à cet instant.
  *
  * Upsert sur `(week_key, user_number)` : une seule sortie par personne et par
  * semaine, la dernière écriture gagne. Aucun trigger de présence ne bloque :
@@ -646,9 +646,11 @@ export async function declareWeeklyRun(params: {
   parcoursName: string
   distanceKm?: number | null
   elevationGainM?: number | null
+  /** Temps de course en secondes ; omis ou NULL = inconnu. */
+  durationSeconds?: number | null
   /**
-   * D'où viennent les chiffres : `manual` par défaut, `gpx` quand la distance
-   * et le D+ sont lus dans un fichier joint à une sortie « autre ».
+   * D'où viennent les chiffres : `manual` par défaut, `gpx` quand la distance,
+   * le D+ et le temps sont lus dans un fichier joint à une sortie « autre ».
    */
   source?: WeeklyRunSource
   /**
@@ -671,6 +673,7 @@ export async function declareWeeklyRun(params: {
     source: params.source ?? 'manual',
     distance_km: params.distanceKm ?? null,
     elevation_gain_m: params.elevationGainM ?? null,
+    duration_seconds: params.durationSeconds ?? null,
   }
   if (params.points !== undefined) payload.points = params.points
 

@@ -180,14 +180,15 @@ describe('Historique — semaines passées', () => {
     expect(screen.getAllByText('Aucun parcours renseigné.')).toHaveLength(1)
   })
 
-  it('compte les sorties, la série, les km et le dénivelé', async () => {
+  it('compte les sorties, la série, les km, le dénivelé et l’allure', async () => {
     mockRuns.mockResolvedValue([
       declaredRun({
         week_key: '2026-11-04',
         distance_km: 8,
         elevation_gain_m: 100,
+        duration_seconds: 2400,
       }),
-      declaredRun(),
+      declaredRun({ duration_seconds: 3120 }),
     ])
 
     renderHistory()
@@ -205,6 +206,16 @@ describe('Historique — semaines passées', () => {
 
     const elevation = screen.getByText('Dénivelé').closest('div')!
     expect(within(elevation).getByText('220 m')).toBeInTheDocument()
+
+    // 5520 s pour 16,4 km, sur les deux sorties où le temps est connu.
+    expect(screen.getByText(/Allure moyenne/)).toHaveTextContent('5:37/km')
+  })
+
+  it('n’affiche pas d’allure moyenne sans temps connu', async () => {
+    renderHistory()
+
+    await screen.findByText('Mercredi 4 novembre')
+    expect(screen.queryByText(/Allure moyenne/)).not.toBeInTheDocument()
   })
 
   it('permet à chacun d’indiquer son parcours, même sans avoir répondu', async () => {

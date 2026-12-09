@@ -436,21 +436,33 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
   pour que le rappel revienne si la sortie est retirée.
 - **La réponse ne crée aucune sortie** et n'entre dans aucun total de km. La
   semaine suivante a son propre rappel, sans rien nettoyer.
-- **`parcours_name`, `distance_km` et `elevation_gain_m` sont des
-  instantanés** pris à la déclaration. Renommer, modifier ou supprimer un
-  parcours ne doit jamais réécrire les totaux d'une ligue passée.
-  `parcours_id` est un lien facultatif (`ON DELETE SET NULL`).
-- **Une sortie « autre » saisit sa distance et son D+** : `parcours_id` NULL
-  et `parcours_name` porte le libellé libre. Les deux champs sont facultatifs :
-  sans distance, km et D+ restent NULL — on ne compte que le connu, jamais un
-  chiffre inventé. La distance accepte la virgule (« 8,4 »), deux décimales au
-  plus ; le D+ est arrondi au mètre. Des bornes refusent une faute de frappe
-  (500 km, 20 000 m), pas une sortie.
+- **`parcours_name`, `distance_km`, `elevation_gain_m` et
+  `duration_seconds` sont des instantanés** pris à la déclaration. Renommer,
+  modifier ou supprimer un parcours ne doit jamais réécrire les totaux d'une
+  ligue passée. `parcours_id` est un lien facultatif (`ON DELETE SET NULL`).
+- **Le temps de course est facultatif et personnel** (`duration_seconds`,
+  entier de 1 à 86 400, NULL = inconnu) : c'est le temps de la personne, pas
+  celui du parcours. Il vaut pour tous les parcours, y compris ceux de la
+  liste. Saisie en heures/minutes/secondes, bornes refusant une faute de
+  frappe (minutes et secondes ≤ 59). L'allure se calcule seulement si la
+  distance **et** le temps sont connus et non nuls ; une sortie sans chrono
+  n'affiche aucune allure estimée. **Pas de classement à l'allure** : elle
+  reste une information personnelle dans l'historique.
+- **Une sortie « autre » saisit sa distance, son D+ et son temps** :
+  `parcours_id` NULL et `parcours_name` porte le libellé libre. Tous les
+  champs sont facultatifs : sans distance, km et D+ restent NULL — on ne
+  compte que le connu, jamais un chiffre inventé. La distance accepte la
+  virgule (« 8,4 »), deux décimales au plus ; le D+ est arrondi au mètre. Des
+  bornes refusent une faute de frappe (500 km, 20 000 m, 24 h), pas une
+  sortie.
 - **Un GPX pré-remplit ces champs, il ne les verrouille pas** : le fichier
-  remplit la distance et le D+, puis la personne peut corriger. Tant que les
-  chiffres viennent du fichier, `source = 'gpx'` ; dès qu'on les modifie, la
-  sortie redevient `manual`. Corriger seulement le nom d'une sortie déjà
-  importée garde `gpx` (la provenance est portée par `HistoryRun.source`).
+  remplit la distance et le D+, et le temps si ses points sont horodatés
+  (temps **écoulé** du premier au dernier point, pauses comprises — un GPX ne
+  dit pas le temps en mouvement). La personne peut corriger. Un fichier sans
+  dates ne remplace pas un temps déjà saisi. Tant que les chiffres viennent
+  du fichier, `source = 'gpx'` ; dès qu'on les modifie, la sortie redevient
+  `manual`. Corriger seulement le nom d'une sortie déjà importée garde `gpx`
+  (la provenance est portée par `HistoryRun.source`).
 - **Le tracé d'une sortie « autre » est conservé**, simplifié (un point tous
   les 15 m, 2 000 au maximum) dans `weekly_runs.points`. Il ne remplace pas le
   tracé d'un parcours de la liste : seul « Autre » en reçoit un.
@@ -473,11 +485,13 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
   la distance à saisir — il ne bloque pas l'enregistrement, et le message dit
   quoi faire.
 - **`source` dit d'où viennent les chiffres** : `manual` par défaut, `gpx` quand
-  un fichier a fourni km et D+. `strava` existe en base pour plus tard et n'est
-  encore jamais écrit.
+  un fichier a fourni km, D+ et éventuellement le temps. `strava` existe en
+  base pour plus tard et n'est encore jamais écrit.
 - **Les stats sont personnelles** : sorties, série, cumul des km et du D+
-  **connus** de la personne connectée. Une sortie « autre » compte comme
-  sortie mais n'ajoute ni km ni D+.
+  **connus** de la personne connectée, et allure moyenne sur les sorties où
+  distance et temps sont tous deux connus. Une sortie « autre » compte comme
+  sortie mais n'ajoute ni km ni D+ ; une sortie sans chrono n'entre pas dans
+  l'allure moyenne.
 - **Douze semaines** (`HISTORY_WEEKS`) : un trimestre, assez pour voir une
   série et léger à charger. Présences, votes et sorties arrivent en trois
   requêtes groupées (`IN (week_keys)`), pas une par semaine.
@@ -498,7 +512,8 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
 - ⚠️ **Ordre de déploiement obligatoire** : appliquer
   `migrations/2026-11-12_tache35_historique.sql` **avant** de déployer
   l'interface. `useHistory` interroge `weekly_runs` : sans la table, la page
-  entière échoue. Test d'abord, prod ensuite.
+  entière échoue. Puis `migrations/2026-12-09_temps_sortie.sql` **avant** de
+  déployer l'interface qui lit `duration_seconds`. Test d'abord, prod ensuite.
 
 ### Ligue et badges
 - **Le classement mesure la régularité, pas les kilomètres.** Il compte les

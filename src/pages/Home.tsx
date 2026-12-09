@@ -91,6 +91,7 @@ export function Home() {
             source: lastRun.myRun.source,
             distanceKm: lastRun.myRun.distance_km,
             elevationGainM: lastRun.myRun.elevation_gain_m,
+            durationSeconds: lastRun.myRun.duration_seconds,
           }
         : null,
       votedParcoursId: null,

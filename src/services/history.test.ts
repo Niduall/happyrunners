@@ -3,10 +3,13 @@ import {
   buildHistoryWeeks,
   computeHistoryStats,
   formatDeclaredAt,
+  formatDuration,
   formatElevation,
   formatKm,
+  formatPace,
   formatRunDay,
   isEmptyWeek,
+  paceSecondsPerKm,
   pastWeekKeys,
   type HistoryWeek,
 } from './history'
@@ -111,6 +114,24 @@ describe('formatters', () => {
     expect(formatElevation(120)).toBe('120 m')
     expect(formatElevation(0)).toBe('0 m')
   })
+
+  it('écrit un temps court, puis en heures et minutes', () => {
+    expect(formatDuration(45)).toBe('45 s')
+    expect(formatDuration(52 * 60)).toBe('52 min')
+    expect(formatDuration(3600 + 5 * 60)).toBe('1 h 05')
+  })
+
+  it('écrit l’allure en minutes et secondes par kilomètre', () => {
+    expect(formatPace(5 * 60 + 12)).toBe('5:12/km')
+    expect(formatPace(6 * 60)).toBe('6:00/km')
+  })
+
+  it('ne calcule pas d’allure sans distance ou sans temps', () => {
+    expect(paceSecondsPerKm(3120, 10)).toBe(312)
+    expect(paceSecondsPerKm(3120, 0)).toBeNull()
+    expect(paceSecondsPerKm(3120, null)).toBeNull()
+    expect(paceSecondsPerKm(null, 10)).toBeNull()
+  })
 })
 
 describe('buildHistoryWeeks', () => {
@@ -144,6 +165,7 @@ describe('buildHistoryWeeks', () => {
         source: 'manual',
         distanceKm: 8.4,
         elevationGainM: 120,
+        durationSeconds: null,
         hasTrace: false,
         declaredAt: '2026-10-28T18:30:00Z',
       },
@@ -156,11 +178,26 @@ describe('buildHistoryWeeks', () => {
         source: 'manual',
         distanceKm: 8.4,
         elevationGainM: 120,
+        durationSeconds: null,
         hasTrace: false,
         declaredAt: '2026-10-28T18:30:00Z',
       },
     ])
     expect(weeks[0].myRun?.parcoursName).toBe('Bords de Marne')
+  })
+
+  it('transmet le temps de course déclaré', () => {
+    const weeks = buildHistoryWeeks({
+      weekKeys: ['2026-10-28'],
+      attendances: [attendance('2026-10-28', ALICE)],
+      votes: [],
+      runs: [run({ duration_seconds: 3120 })],
+      parcours: [parcours('p1', 'Bords de Marne')],
+      profiles: PROFILES,
+      userNumber: 1,
+    })
+
+    expect(weeks[0].myRun?.durationSeconds).toBe(3120)
   })
 
   it('signale un tracé disponible sans transporter ses points', () => {
@@ -311,7 +348,11 @@ describe('computeHistoryStats', () => {
       iWasGoing,
     }) as HistoryWeek
 
-  const mine = (km: number | null, dplus: number | null) => ({
+  const mine = (
+    km: number | null,
+    dplus: number | null,
+    duration: number | null = null
+  ) => ({
     userNumber: 1,
     firstName: 'Alice',
     lastName: 'Martin',
@@ -320,6 +361,7 @@ describe('computeHistoryStats', () => {
     source: 'manual' as const,
     distanceKm: km,
     elevationGainM: dplus,
+    durationSeconds: duration,
     hasTrace: false,
     declaredAt: '2026-10-28T18:30:00Z',
   })
@@ -335,6 +377,7 @@ describe('computeHistoryStats', () => {
       streak: 2,
       distanceKm: 23.4,
       elevationGainM: 200,
+      averagePaceSecondsPerKm: null,
     })
   })
 
@@ -351,6 +394,7 @@ describe('computeHistoryStats', () => {
       streak: 2,
       distanceKm: 8.4,
       elevationGainM: 120,
+      averagePaceSecondsPerKm: null,
     })
   })
 
@@ -358,6 +402,22 @@ describe('computeHistoryStats', () => {
     const stats = computeHistoryStats([week(null), week(mine(8, 100))], 1)
     expect(stats.streak).toBe(0)
     expect(stats.runs).toBe(1)
+  })
+
+  it('calcule l’allure moyenne sur les sorties complètes seulement', () => {
+    // La sortie sans temps compte dans les km, pas dans l'allure : une
+    // moyenne qui l'ignorerait serait présentée comme générale.
+    const stats = computeHistoryStats(
+      [
+        week(mine(10, 100, 3120)),
+        week(mine(5, 50, 1800)),
+        week(mine(8, 80)),
+      ],
+      1
+    )
+
+    expect(stats.distanceKm).toBe(23)
+    expect(stats.averagePaceSecondsPerKm).toBeCloseTo(4920 / 15, 6)
   })
 
   it('ne compte rien sans identité', () => {
@@ -370,6 +430,7 @@ describe('computeHistoryStats', () => {
       streak: 0,
       distanceKm: 0,
       elevationGainM: 0,
+      averagePaceSecondsPerKm: null,
     })
   })
 })

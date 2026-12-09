@@ -214,6 +214,12 @@ export interface WeeklyRun {
   distance_km: number | null
   elevation_gain_m: number | null
   /**
+   * Temps de course en secondes (1 à 86 400), `null` si inconnu. Instantané
+   * pris à la déclaration ; sert à l'allure (`min/km`). Optionnel : un
+   * instantané hors ligne d'avant la migration ne l'a pas.
+   */
+  duration_seconds?: number | null
+  /**
    * Tracé simplifié de la sortie. Absent des listes (historique, ligue) :
    * il se charge à la demande, comme `parcours.points`.
    */
@@ -232,6 +238,8 @@ export interface WeeklyRunInsert {
   source?: WeeklyRunSource
   distance_km?: number | null
   elevation_gain_m?: number | null
+  /** Temps de course en secondes ; omis ou NULL = inconnu. */
+  duration_seconds?: number | null
   /**
    * Omis = ne touche pas au tracé existant (correction des chiffres).
    * `[]` = efface le tracé (passage à un parcours de la liste).

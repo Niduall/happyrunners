@@ -62,6 +62,58 @@ export function formatElevation(meters: number, locale = 'fr-FR'): string {
   return `${Math.round(meters).toLocaleString(locale)} m`
 }
 
+/**
+ * « 52 min » ou « 1 h 05 » — le temps d'une sortie, sans les secondes.
+ *
+ * L'allure, elle, garde la seconde : c'est elle qui distingue deux sorties
+ * proches. Afficher « 1 h 05 min 23 s » dans chaque ligne d'historique
+ * encombrerait la page pour une précision inutile.
+ */
+export function formatDuration(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds))
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+
+  if (hours > 0) return `${hours} h ${String(minutes).padStart(2, '0')}`
+  if (minutes > 0) return `${minutes} min`
+  return `${total % 60} s`
+}
+
+/**
+ * « 5:12/km » — l'allure moyenne.
+ *
+ * L'appelant doit seulement passer une valeur positive : une distance nulle
+ * ou inconnue n'a pas d'allure, et ne doit pas produire « Infinity ».
+ */
+export function formatPace(secondsPerKm: number): string {
+  const total = Math.max(1, Math.round(secondsPerKm))
+  const minutes = Math.floor(total / 60)
+  const seconds = total % 60
+  return `${minutes}:${String(seconds).padStart(2, '0')}/km`
+}
+
+/**
+ * Allure d'une sortie, en secondes par kilomètre.
+ *
+ * Renvoie `null` si la distance ou le temps manque, ou si la distance est
+ * nulle : on n'invente ni un temps ni une allure. Le calcul se fait sur les
+ * valeurs exactes ; seul l'affichage arrondit.
+ */
+export function paceSecondsPerKm(
+  durationSeconds: number | null | undefined,
+  distanceKm: number | null | undefined
+): number | null {
+  if (
+    durationSeconds == null ||
+    distanceKm == null ||
+    durationSeconds <= 0 ||
+    distanceKm <= 0
+  ) {
+    return null
+  }
+  return durationSeconds / distanceKm
+}
+
 export interface HistoryPerson {
   userNumber: number
   firstName: string
@@ -84,6 +136,8 @@ export interface HistoryRun {
   source: WeeklyRunSource
   distanceKm: number | null
   elevationGainM: number | null
+  /** Temps de course en secondes, `null` si inconnu. */
+  durationSeconds?: number | null
   /** Un tracé est disponible : la carte se charge à l'ouverture. */
   hasTrace: boolean
   declaredAt: string
@@ -172,6 +226,7 @@ export function buildHistoryWeeks({
         source: run.source,
         distanceKm: run.distance_km,
         elevationGainM: run.elevation_gain_m,
+        durationSeconds: run.duration_seconds ?? null,
         hasTrace: run.has_trace === true,
         declaredAt: run.declared_at,
       }))
@@ -229,6 +284,12 @@ export interface HistoryStats {
   distanceKm: number
   /** Somme des dénivelés connus de ses sorties */
   elevationGainM: number
+  /**
+   * Allure moyenne sur les sorties où la distance ET le temps sont connus.
+   * `null` tant qu'aucune sortie n'a les deux : une moyenne partielle serait
+   * présentée comme générale alors qu'elle ignore la moitié du fil.
+   */
+  averagePaceSecondsPerKm: number | null
 }
 
 /**
@@ -248,7 +309,13 @@ export function computeHistoryStats(
   userNumber: number | null
 ): HistoryStats {
   if (userNumber == null) {
-    return { runs: 0, streak: 0, distanceKm: 0, elevationGainM: 0 }
+    return {
+      runs: 0,
+      streak: 0,
+      distanceKm: 0,
+      elevationGainM: 0,
+      averagePaceSecondsPerKm: null,
+    }
   }
 
   let streak = 0
@@ -260,13 +327,30 @@ export function computeHistoryStats(
   let runs = 0
   let distanceKm = 0
   let elevationGainM = 0
+  /** Distance et temps uniquement pour les sorties qui ont les deux. */
+  let timedDistanceKm = 0
+  let timedDurationSeconds = 0
 
   for (const week of weeks) {
     if (!week.myRun) continue
     runs += 1
     distanceKm += week.myRun.distanceKm ?? 0
     elevationGainM += week.myRun.elevationGainM ?? 0
+
+    const duration = week.myRun.durationSeconds
+    const distance = week.myRun.distanceKm
+    if (duration != null && duration > 0 && distance != null && distance > 0) {
+      timedDistanceKm += distance
+      timedDurationSeconds += duration
+    }
   }
 
-  return { runs, streak, distanceKm, elevationGainM }
+  return {
+    runs,
+    streak,
+    distanceKm,
+    elevationGainM,
+    averagePaceSecondsPerKm:
+      timedDistanceKm > 0 ? timedDurationSeconds / timedDistanceKm : null,
+  }
 }

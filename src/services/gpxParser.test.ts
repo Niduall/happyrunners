@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { parseGPX, simplifyPoints, getBounds } from './gpxParser'
+import {
+  durationSecondsFromPoints,
+  getBounds,
+  parseGPX,
+  simplifyPoints,
+} from './gpxParser'
 import type { GPXPoint } from '../types'
 
 /** Deux points séparés de 0,01° de latitude ≈ 1,11 km */
@@ -249,6 +254,53 @@ describe('simplifyPoints', () => {
     for (let i = 1; i < simplified.length; i++) {
       expect(simplified[i].lat).toBeGreaterThan(simplified[i - 1].lat)
     }
+  })
+})
+
+describe('durationSecondsFromPoints', () => {
+  const at = (time?: string): GPXPoint => ({ lat: 48.85, lng: 2.35, time })
+
+  it('mesure le temps écoulé entre le premier et le dernier point daté', () => {
+    expect(
+      durationSecondsFromPoints([
+        at('2026-12-09T12:00:00Z'),
+        at('2026-12-09T12:26:00Z'),
+        at('2026-12-09T12:52:00Z'),
+      ])
+    ).toBe(3120)
+  })
+
+  it('ignore les points sans date au début et à la fin', () => {
+    expect(
+      durationSecondsFromPoints([
+        at(),
+        at('2026-12-09T12:00:00Z'),
+        at('2026-12-09T12:10:00Z'),
+        at(),
+      ])
+    ).toBe(600)
+  })
+
+  it('renvoie null sans au moins deux dates valides', () => {
+    expect(durationSecondsFromPoints([])).toBeNull()
+    expect(durationSecondsFromPoints([at()])).toBeNull()
+    expect(durationSecondsFromPoints([at('pas une date')])).toBeNull()
+    expect(durationSecondsFromPoints([at('2026-12-09T12:00:00Z')])).toBeNull()
+  })
+
+  it('refuse un temps hors des bornes d’une sortie du club', () => {
+    expect(
+      durationSecondsFromPoints([
+        at('2026-12-08T12:00:00Z'),
+        at('2026-12-09T12:00:01Z'),
+      ])
+    ).toBeNull()
+    expect(
+      durationSecondsFromPoints([
+        at('2026-12-09T12:00:00Z'),
+        at('2026-12-10T12:00:00Z'),
+      ])
+    ).toBe(86_400)
   })
 })
 

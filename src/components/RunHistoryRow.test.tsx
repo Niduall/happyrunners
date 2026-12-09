@@ -27,6 +27,7 @@ const run: HistoryRun = {
   source: 'gpx',
   distanceKm: 8.4,
   elevationGainM: 120,
+  durationSeconds: 3120,
   hasTrace: true,
   declaredAt: '2026-12-02T18:30:00Z',
 }
@@ -56,6 +57,35 @@ describe('RunHistoryRow — ligne de sortie', () => {
     expect(screen.getByText('Alice (vous)')).toBeInTheDocument()
     expect(screen.getByText(/Boucle improvisée/)).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('affiche la distance, le temps et l’allure', () => {
+    render(
+      <ul>
+        <RunHistoryRow
+          run={{ ...run, hasTrace: false }}
+          weekKey="2026-12-02"
+          userNumber={1}
+        />
+      </ul>
+    )
+
+    expect(screen.getByText('8,4 km · 52 min · 6:11/km')).toBeInTheDocument()
+  })
+
+  it('n’affiche pas d’allure sans temps connu', () => {
+    render(
+      <ul>
+        <RunHistoryRow
+          run={{ ...run, durationSeconds: null, hasTrace: false }}
+          weekKey="2026-12-02"
+          userNumber={1}
+        />
+      </ul>
+    )
+
+    expect(screen.getByText('8,4 km')).toBeInTheDocument()
+    expect(screen.queryByText(/\/km/)).not.toBeInTheDocument()
   })
 
   it('charge le tracé seulement à l’ouverture', async () => {

@@ -19,6 +19,18 @@ const GPX = `<?xml version="1.0" encoding="UTF-8"?>
   </trk>
 </gpx>`
 
+/** Même boucle, horodatée : 52 minutes entre le premier et le dernier point. */
+const GPX_WITH_TIME = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Boucle horodatée</name>
+    <trkseg>
+      <trkpt lat="48.8566" lon="2.3522"><ele>35</ele><time>2026-12-09T12:00:00Z</time></trkpt>
+      <trkpt lat="48.8666" lon="2.3522"><ele>35</ele><time>2026-12-09T12:52:00Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>`
+
 const PARCOURS: ParcoursSummary[] = [
   {
     id: 'p1',
@@ -103,6 +115,92 @@ describe('DeclareRunModal — chiffres d’une sortie « autre »', () => {
         { lat: 48.8666, lng: 2.3522 },
       ],
     })
+  })
+
+  it('pré-remplit le temps depuis les dates du fichier', async () => {
+    const user = userEvent.setup()
+    const { container, onDeclare } = renderModal()
+
+    await chooseOther(user)
+    await user.upload(
+      gpxInput(container),
+      new File([GPX_WITH_TIME], 'boucle.gpx', { type: 'application/gpx+xml' })
+    )
+
+    expect(await screen.findByLabelText('Heures')).toHaveValue('0')
+    expect(screen.getByLabelText('Minutes')).toHaveValue('52')
+    expect(screen.getByLabelText('Secondes')).toHaveValue('0')
+    expect(screen.getByText(/Chiffres et temps lus dans/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    await waitFor(() => expect(onDeclare).toHaveBeenCalled())
+    expect(onDeclare).toHaveBeenCalledWith({
+      parcoursId: null,
+      parcoursName: 'Boucle du parc',
+      distanceKm: expect.closeTo(1.11, 2),
+      elevationGainM: 0,
+      durationSeconds: 3120,
+      source: 'gpx',
+      points: [
+        { lat: 48.8566, lng: 2.3522 },
+        { lat: 48.8666, lng: 2.3522 },
+      ],
+    })
+  })
+
+  it('garde un temps saisi à la main quand le fichier n’est pas horodaté', async () => {
+    const user = userEvent.setup()
+    const { container, onDeclare } = renderModal()
+
+    await chooseOther(user)
+    await user.type(screen.getByLabelText('Minutes'), '52')
+    await user.upload(
+      gpxInput(container),
+      new File([GPX], 'boucle.gpx', { type: 'application/gpx+xml' })
+    )
+
+    expect(await screen.findByLabelText('Distance (km)')).toHaveValue('1,11')
+    expect(screen.getByLabelText('Minutes')).toHaveValue('52')
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(onDeclare).toHaveBeenCalled())
+    expect(onDeclare.mock.calls[0][0].durationSeconds).toBe(3120)
+  })
+
+  it('enregistre le temps saisi pour un parcours de la liste', async () => {
+    const user = userEvent.setup()
+    const { onDeclare } = renderModal()
+
+    await user.click(screen.getByRole('radio', { name: /Bords de Marne/ }))
+    await user.type(screen.getByLabelText('Heures'), '1')
+    await user.type(screen.getByLabelText('Minutes'), '5')
+    await user.type(screen.getByLabelText('Secondes'), '30')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    await waitFor(() => expect(onDeclare).toHaveBeenCalled())
+    expect(onDeclare).toHaveBeenCalledWith({
+      parcoursId: 'p1',
+      parcoursName: 'Bords de Marne',
+      distanceKm: 8,
+      elevationGainM: 100,
+      durationSeconds: 3930,
+      points: [],
+    })
+  })
+
+  it('refuse des minutes hors bornes sans enregistrer', async () => {
+    const user = userEvent.setup()
+    const { onDeclare } = renderModal()
+
+    await user.click(screen.getByRole('radio', { name: /Bords de Marne/ }))
+    await user.type(screen.getByLabelText('Minutes'), '60')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Indique un temps valide'
+    )
+    expect(onDeclare).not.toHaveBeenCalled()
   })
 
   it('refuse un fichier sans tracé et laisse saisir la distance à la main', async () => {

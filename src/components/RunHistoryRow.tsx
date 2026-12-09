@@ -2,7 +2,12 @@ import { useCallback, useId, useState } from 'react'
 import { ChevronDown, Route } from 'lucide-react'
 import type { HistoryRun } from '../services/history'
 import { getWeeklyRunPoints } from '../services/supabaseService'
-import { formatKm } from '../services/history'
+import {
+  formatDuration,
+  formatKm,
+  formatPace,
+  paceSecondsPerKm,
+} from '../services/history'
 import { LazyMapView } from './LazyMapView'
 import type { GPXPoint } from '../types/supabase'
 
@@ -52,21 +57,28 @@ export function RunHistoryRow({ run, weekKey, userNumber }: RunHistoryRowProps) 
     setOpen((current) => !current)
   }
 
+  const pace = paceSecondsPerKm(run.durationSeconds, run.distanceKm)
+  const details = [
+    run.distanceKm != null ? formatKm(run.distanceKm) : null,
+    run.durationSeconds != null ? formatDuration(run.durationSeconds) : null,
+    pace != null ? formatPace(pace) : null,
+  ]
+    .filter((item): item is string => item != null)
+    .join(' · ')
+
   const content = (
     <>
       <span className="min-w-0 text-sm text-gray-600">
         {run.firstName}
         {isMe && ' (vous)'}
       </span>
-      <span className="flex min-w-0 items-center gap-2 text-right">
+      <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1 text-right">
         <span className="min-w-0 text-sm font-medium text-gray-900">
           {run.parcoursName}
-          {run.distanceKm != null && (
-            <span className="ml-2 font-normal text-xs text-gray-500">
-              {formatKm(run.distanceKm)}
-            </span>
-          )}
         </span>
+        {details && (
+          <span className="shrink-0 text-xs text-gray-500">{details}</span>
+        )}
         {run.hasTrace && (
           <Route
             className="h-4 w-4 shrink-0 text-gray-400"

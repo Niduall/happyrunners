@@ -12,6 +12,7 @@ import skipMigration from '../../migrations/2026-11-16_tache36_je_nai_pas_couru.
 import pinMigration from '../../migrations/2026-11-30_message_epingle.sql?raw'
 import wideReactionsMigration from '../../migrations/2026-12-01_reactions_elargies.sql?raw'
 import lastSeenMigration from '../../migrations/2026-12-01_derniere_visite.sql?raw'
+import runDurationMigration from '../../migrations/2026-12-09_temps_sortie.sql?raw'
 
 /**
  * schema.sql est la source de vérité de la structure de la base.
@@ -582,6 +583,29 @@ describe('migration 2026-12-01 (dernière visite)', () => {
     )
     expect(lastSeenMigration).toMatch(/^BEGIN;/m)
     expect(lastSeenMigration.trimEnd().endsWith('COMMIT;')).toBe(true)
+  })
+})
+
+describe('migration 2026-12-09 (temps de course)', () => {
+  it('ajoute une colonne facultative bornée à 24 h', () => {
+    expect(runDurationMigration).toMatch(
+      /ADD COLUMN IF NOT EXISTS duration_seconds integer/
+    )
+    expect(runDurationMigration).toMatch(
+      /duration_seconds IS NULL\s+OR duration_seconds BETWEEN 1 AND 86400/
+    )
+    expect(schema).toMatch(/duration_seconds\s+integer/)
+    expect(schema).toMatch(/BETWEEN 1 AND 86400/)
+  })
+
+  it('est rejouable et ne touche aucune donnée', () => {
+    expect(runDurationMigration).toMatch(/ADD COLUMN IF NOT EXISTS/)
+    expect(runDurationMigration).toMatch(/DROP CONSTRAINT IF EXISTS/)
+    expect(runDurationMigration).not.toMatch(
+      /DELETE FROM|TRUNCATE|DROP TABLE|DROP COLUMN/
+    )
+    expect(runDurationMigration).toMatch(/^BEGIN;/m)
+    expect(runDurationMigration.trimEnd().endsWith('COMMIT;')).toBe(true)
   })
 })
 

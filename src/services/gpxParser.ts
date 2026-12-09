@@ -251,6 +251,38 @@ export function simplifyPoints(points: GPXPoint[], maxPoints = 500): GPXPoint[] 
   return points.filter((_, i) => i % factor === 0)
 }
 
+/** Borne haute du temps d'une sortie, identique au CHECK de `weekly_runs`. */
+export const MAX_RUN_DURATION_SECONDS = 86_400
+
+/**
+ * Temps écoulé entre le premier et le dernier point horodaté.
+ *
+ * C'est le temps **total** du fichier (pauses comprises), pas le temps en
+ * mouvement d'une montre : un GPX ne dit pas quand on s'est arrêté. Les
+ * points sans date sont ignorés ; sans au moins deux dates valides, ou si le
+ * résultat sort des bornes d'une sortie du club, on renvoie `null` plutôt
+ * qu'un chiffre inventé.
+ */
+export function durationSecondsFromPoints(
+  points: GPXPoint[]
+): number | null {
+  let first: number | null = null
+  let last: number | null = null
+
+  for (const point of points) {
+    if (!point.time) continue
+    const time = Date.parse(point.time)
+    if (!Number.isFinite(time)) continue
+    if (first === null) first = time
+    last = time
+  }
+
+  if (first === null || last === null) return null
+
+  const seconds = Math.round((last - first) / 1000)
+  return seconds >= 1 && seconds <= MAX_RUN_DURATION_SECONDS ? seconds : null
+}
+
 export function getBounds(points: GPXPoint[]): { minLat: number; maxLat: number; minLng: number; maxLng: number } | null {
   if (points.length === 0) return null
   let minLat = points[0].lat, maxLat = points[0].lat

@@ -209,6 +209,12 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
 - **Un vrai fil, pas une liste inversée** : le plus ancien en haut, arrivée en
   bas. Si la personne lisait plus haut, ne pas lui voler son défilement :
   afficher « Nouveau message », sauf pour son propre envoi.
+- **Les images arrivent après le premier rendu** : un GIF est chargé à la
+  demande, donc sa hauteur n'est pas connue quand le fil se cale en bas. Un
+  `ResizeObserver` sur le contenu recolle au bas quand la hauteur change — mais
+  seulement si la personne y était déjà. Sans lui, le dernier message GIF
+  restait sous l'écran à l'ouverture. Ne pas le remplacer par un simple
+  `scrollTop = scrollHeight` après le chargement des messages.
 - **Deux prénoms identiques** : ajouter l'initiale du nom (« Julie D. »,
   « Julie M. ») uniquement quand le prénom est en double. Ne pas afficher le
   nom complet en permanence : le groupe se connaît.

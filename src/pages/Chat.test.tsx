@@ -257,6 +257,71 @@ describe('Chat — le fil reste au bas', () => {
     }
   })
 
+  it('reste au bas quand une image finit de charger', async () => {
+    let notifyResize: (() => void) | null = null
+
+    class FakeResizeObserver {
+      constructor(callback: () => void) {
+        notifyResize = callback
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {
+        notifyResize = null
+      }
+    }
+
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+
+    try {
+      mockGet.mockResolvedValue([message('m1', 2, 'Bonjour')])
+      renderChat()
+      const log = await screen.findByRole('log')
+      setScrollMetrics(log, 1200, 400)
+      log.scrollTop = 800
+
+      // Le GIF du dernier message vient d'ajouter sa hauteur.
+      act(() => notifyResize?.())
+
+      expect(log.scrollTop).toBe(1200)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('ne recale pas le fil quand une image charge pendant une lecture plus haut', async () => {
+    let notifyResize: (() => void) | null = null
+
+    class FakeResizeObserver {
+      constructor(callback: () => void) {
+        notifyResize = callback
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {
+        notifyResize = null
+      }
+    }
+
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+
+    try {
+      mockGet.mockResolvedValue([message('m1', 2, 'Bonjour')])
+      renderChat()
+      const log = await screen.findByRole('log')
+      setScrollMetrics(log, 1400, 400)
+
+      log.scrollTop = 0
+      fireEvent.scroll(log)
+
+      act(() => notifyResize?.())
+
+      expect(log.scrollTop).toBe(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('ne vole pas le défilement de quelqu’un qui lit plus haut', async () => {
     const fake = installViewport(900)
 

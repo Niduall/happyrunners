@@ -52,6 +52,7 @@ export function Chat() {
   const days = useMemo(() => groupMessagesByDay(messages), [messages])
 
   const listRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
   const [hasNew, setHasNew] = useState(false)
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null)
   const initialScrollRef = useRef(true)
@@ -109,6 +110,23 @@ export function Chat() {
     if (loading) return
     if (composing || atBottomRef.current) scrollToBottom()
   }, [composing, viewport?.height, viewport?.offsetTop, loading, scrollToBottom])
+
+  // Les GIF sont chargés à la demande : leur hauteur n'est connue qu'après le
+  // premier rendu. Sans ce garde-fou, le fil se calait sur un bas calculé
+  // avant l'image et le dernier message restait sous l'écran. On ne recolle au
+  // bas que si la personne y était déjà : quelqu'un qui lit plus haut garde sa
+  // position quand une image finit de charger.
+  useEffect(() => {
+    const element = listRef.current
+    const content = contentRef.current
+    if (!element || !content || typeof ResizeObserver === 'undefined') return
+
+    const observer = new ResizeObserver(() => {
+      if (atBottomRef.current) element.scrollTop = element.scrollHeight
+    })
+    observer.observe(content)
+    return () => observer.disconnect()
+  }, [])
 
   // Le chat ouvert vaut lecture : la pastille de l'accueil doit s'éteindre.
   useEffect(() => {
@@ -231,7 +249,10 @@ export function Chat() {
             FOLLOW_THRESHOLD_PX
         }}
       >
-        <div className="mx-auto max-w-3xl space-y-3 px-4 py-4">
+        <div
+          ref={contentRef}
+          className="mx-auto max-w-3xl space-y-3 px-4 py-4"
+        >
           {loading && messages.length === 0 && (
             <div className="flex justify-center py-12">
               <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />

@@ -13,7 +13,7 @@ export interface WhatsNewEntry {
  * changer la version ne notifie personne : c'est volontaire, la version est
  * le signal de déploiement, pas la liste elle-même.
  */
-export const WHATS_NEW_VERSION = '2026-12-08'
+export const WHATS_NEW_VERSION = '2026-12-09'
 
 /**
  * Les changements visibles, du plus récent au plus ancien. On écrit ce que la
@@ -21,6 +21,13 @@ export const WHATS_NEW_VERSION = '2026-12-08'
  * plutôt que « composant ParcoursVoteRow ».
  */
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: '2026-12-09-temps-et-allure',
+    date: '9 décembre 2026',
+    title: 'Ton temps et ton allure',
+    description:
+      'Indique la durée de ta sortie — ou joins un GPX horodaté — et retrouve ton allure dans l’historique, avec ta moyenne.',
+  },
   {
     id: '2026-12-08-gif',
     date: '8 décembre 2026',

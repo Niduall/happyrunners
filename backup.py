@@ -6,6 +6,7 @@ Ne dépend que de la bibliothèque standard Python et de curl.
 
     python3 backup.py save [--env .env]
     python3 backup.py list
+    python3 backup.py verify <fichier> [--env .env]
     python3 backup.py restore <fichier> [--env .env] [--dry-run] [--allow-empty]
 
 Le fichier d'environnement par défaut est `.env`. `--env .env.test` cible une
@@ -13,11 +14,15 @@ autre base (par exemple le projet de test).
 
 ATTENTION — restore REMPLACE le contenu des tables. Il prend automatiquement
 une sauvegarde de l'état courant avant de supprimer quoi que ce soit, puis
-vérifie les comptes après réécriture.
+compare le contenu relu au fichier (pas seulement les comptes). En cas
+d'échec, il indique la sauvegarde préalable et la commande pour revenir en
+arrière.
 
 ATTENTION — la séquence `user_number_seq` n'est pas accessible via l'API REST.
-À la fin d'un restore, le script affiche la commande SQL à exécuter et sort
-avec le code 2 : tant qu'elle n'est pas passée, la restauration est INCOMPLÈTE.
+Si `SUPABASE_ACCESS_TOKEN` est défini (PAT Supabase), le script l'ajuste via
+l'API Management et se termine normalement. Sinon, il affiche la commande SQL
+à exécuter et sort avec le code 2 : tant qu'elle n'est pas passée, la
+restauration est INCOMPLÈTE.
 
 ATTENTION — ces fichiers contiennent les noms et les votes de tes collègues.
 Ils ne sont pas versionnés (voir .gitignore) et ne doivent pas circuler.
@@ -31,6 +36,7 @@ import sys
 import tempfile
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent
 BACKUP_DIR = ROOT / "backups"
@@ -70,6 +76,14 @@ TABLE_ORDER = {
     "message_reactions": "message_id.asc,user_number.asc",
     "push_subscriptions": "id.asc",
     "notification_preferences": "user_number.asc",
+}
+
+# Colonnes calculées par la base : `select=*` les renvoie, mais un INSERT qui
+# les contient est refusé (`428C9`, « cannot insert a non-DEFAULT value »).
+# Elles sont retirées avant réécriture. `test_backup.py` vérifie que cette
+# liste couvre tous les `GENERATED ALWAYS` de `schema.sql`.
+TABLE_READ_ONLY_COLUMNS = {
+    "weekly_runs": {"has_trace"},
 }
 
 # Colonne(s) qui identifient une ligne : sert à refuser un doublon avant de
@@ -223,8 +237,10 @@ def api_get(table: str) -> list:
 
 
 def api_post(table: str, row: dict) -> None:
+    readonly = TABLE_READ_ONLY_COLUMNS.get(table, set())
+    writable = {key: value for key, value in row.items() if key not in readonly}
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
-        json.dump(row, fh)
+        json.dump(writable, fh)
         tmp = Path(fh.name)
     try:
         curl("POST", f"/{table}", body_file=tmp)
@@ -543,6 +559,174 @@ def sequence_sql(max_user: int) -> str:
     return f"SELECT setval('user_number_seq', {max_user + 1}, false);"
 
 
+def project_ref() -> str:
+    """Référence du projet Supabase, déduite de son URL."""
+    host = urlparse(api_base()).hostname or ""
+    ref = host.split(".")[0]
+    if not ref:
+        raise RuntimeError(
+            "référence du projet introuvable dans VITE_SUPABASE_URL"
+        )
+    return ref
+
+
+def management_sql(sql: str) -> None:
+    """Exécute une requête SQL via l'API Management (PAT).
+
+    Le PAT n'est jamais passé en argument de commande : curl lit l'en-tête
+    depuis un fichier temporaire, supprimé aussitôt.
+    """
+    token = os.environ.get("SUPABASE_ACCESS_TOKEN", "").strip()
+    if not token:
+        raise RuntimeError("SUPABASE_ACCESS_TOKEN absent")
+
+    with tempfile.NamedTemporaryFile(
+        "w", suffix=".hdr", delete=False
+    ) as fh:
+        fh.write(f"Authorization: Bearer {token}\n")
+        header_file = Path(fh.name)
+
+    try:
+        cmd = [
+            "curl", "-sS", "--fail-with-body", "--max-time", "30",
+            "-X", "POST",
+            "https://api.supabase.com/v1/projects/"
+            f"{project_ref()}/database/query",
+            "-H", "@" + str(header_file),
+            "-H", "Content-Type: application/json",
+            "--data-binary", json.dumps({"query": sql}),
+        ]
+        proc = subprocess.run(cmd, capture_output=True)
+    finally:
+        header_file.unlink(missing_ok=True)
+
+    if proc.returncode != 0:
+        detail = proc.stderr.decode()[:300] or proc.stdout.decode()[:300]
+        raise RuntimeError(f"API Management : {detail}")
+
+
+def advance_sequence(max_user: int) -> bool:
+    """Ajuste `user_number_seq` si un PAT est configuré.
+
+    Sans PAT, on retombe sur la commande SQL manuelle : le script reste
+    utilisable sur une machine sans accès à l'API Management.
+    """
+    if not os.environ.get("SUPABASE_ACCESS_TOKEN", "").strip():
+        return False
+    try:
+        management_sql(sequence_sql(max_user))
+    except RuntimeError as exc:
+        warn(f"séquence non ajustée automatiquement : {exc}")
+        return False
+    return True
+
+
+def without_readonly(table: str, row: dict) -> dict:
+    readonly = TABLE_READ_ONLY_COLUMNS.get(table, set())
+    return {key: value for key, value in row.items() if key not in readonly}
+
+
+def rows_by_key(table: str, rows: list) -> dict:
+    keys = TABLE_KEYS[table]
+    return {
+        tuple(row[key] for key in keys): without_readonly(table, row)
+        for row in rows
+    }
+
+
+def compare_table(table: str, expected: list, actual: list) -> str | None:
+    """Compare le contenu, pas seulement le nombre de lignes.
+
+    Les colonnes calculées sont ignorées : elles ne sont pas restaurées, la
+    base les recalcule. Le message ne cite que la clé et les noms de champs,
+    jamais le contenu des messages ou des noms.
+    """
+    want = rows_by_key(table, expected)
+    got = rows_by_key(table, actual)
+
+    missing = set(want) - set(got)
+    if missing:
+        return f"{table} : {len(missing)} ligne(s) absente(s) après restauration"
+    extra = set(got) - set(want)
+    if extra:
+        return f"{table} : {len(extra)} ligne(s) en trop après restauration"
+
+    for ident, row in want.items():
+        restored = got[ident]
+        if restored != row:
+            fields = sorted(
+                key
+                for key in set(row) | set(restored)
+                if row.get(key) != restored.get(key)
+            )
+            label = ", ".join(
+                f"{key}={value}"
+                for key, value in zip(TABLE_KEYS[table], ident)
+            )
+            return (
+                f"{table} : contenu différent pour {label} "
+                f"({', '.join(fields)})"
+            )
+    return None
+
+
+class RestoreError(Exception):
+    """Le contenu relu ne correspond pas au fichier restauré."""
+
+
+def print_recovery(pre: Path) -> None:
+    """Indique quoi faire quand une restauration s'arrête en cours de route."""
+    sys.stdout.flush()
+    print(
+        f"  La base peut être partielle. Sauvegarde préalable : {pre}",
+        file=sys.stderr,
+    )
+    print("  Pour revenir en arrière :", file=sys.stderr)
+    print(
+        f"    python3 backup.py restore {pre} "
+        "--env <même fichier d'environnement>",
+        file=sys.stderr,
+    )
+
+
+def cmd_verify(path: str) -> None:
+    """Compare un fichier à la base, sans rien écrire.
+
+    Sert à contrôler un artefact téléchargé avant de s'en servir : un dump
+    ancien ou tronqué est signalé table par table.
+    """
+    src = Path(path)
+    if not src.exists():
+        die(f"fichier introuvable : {path}")
+
+    try:
+        dump = json.loads(src.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        die(f"JSON invalide ({exc.lineno}:{exc.colno}) : {exc.msg}")
+
+    try:
+        counts = validate_dump(dump)
+    except ValueError as exc:
+        die(f"fichier refusé : {exc}")
+
+    print(f"Vérification de {src.name}")
+    print(f"Base cible : {api_base()}")
+
+    problems = 0
+    for table in TABLES:
+        actual = api_get(table)
+        problem = compare_table(table, dump[table], actual)
+        if problem:
+            print(f"x {problem}", file=sys.stderr)
+            problems += 1
+        else:
+            print(f"OK {table:<22} {counts[table]} lignes")
+
+    if problems:
+        die(f"{problems} table(s) différente(s) — le fichier ne correspond pas")
+    ok("le fichier correspond à la base")
+
+
 def cmd_restore(path: str, dry_run: bool, allow_empty: bool) -> None:
     src = Path(path)
     if not src.exists():
@@ -579,40 +763,60 @@ def cmd_restore(path: str, dry_run: bool, allow_empty: bool) -> None:
     ok(f"sauvegarde préalable : {pre.name}")
 
     # Ordre inverse : évite de déclencher les cascades de clés étrangères.
-    for table in reversed(TABLES):
-        print(f"  suppression {table:<22}", end="", flush=True)
-        api_delete_all(table)
-        print("ok")
+    try:
+        for table in reversed(TABLES):
+            print(f"  suppression {table:<22}", end="", flush=True)
+            api_delete_all(table)
+            print("ok")
 
-    for table in TABLES:
-        rows = dump[table]
-        print(f"  réinsertion {table:<22}", end="", flush=True)
-        for row in rows:
-            api_post(table, row)
-        print(f"{len(rows)} lignes")
+        for table in TABLES:
+            rows = dump[table]
+            print(f"  réinsertion {table:<22}", end="", flush=True)
+            for row in rows:
+                api_post(table, row)
+            print(f"{len(rows)} lignes")
 
-    print("  vérification", end="", flush=True)
-    for table in TABLES:
-        got = len(api_get(table))
-        if got != counts[table]:
-            print()
-            die(
-                f"{table} : {got} lignes après restauration, "
-                f"{counts[table]} attendues.\n"
-                f"  Sauvegarde préalable : {pre}\n"
-                "  Corrige le fichier puis relance le restore."
-            )
-    print(" ok")
+        print("  vérification", end="", flush=True)
+        for table in TABLES:
+            problem = compare_table(table, dump[table], api_get(table))
+            if problem:
+                print()
+                raise RestoreError(problem)
+        print(" ok")
+    except SystemExit as exc:
+        # `die()` a déjà affiché la cause : on ajoute seulement le point de
+        # retour, car la base peut être à moitié réécrite.
+        if exc.code not in (0, None):
+            print_recovery(pre)
+        raise
+    except RestoreError as exc:
+        print(f"x {exc}", file=sys.stderr)
+        print_recovery(pre)
+        raise SystemExit(1)
+    except Exception as exc:
+        print(f"x {exc}", file=sys.stderr)
+        print_recovery(pre)
+        raise SystemExit(1)
+
     ok("contenu restauré et vérifié")
 
     max_user = max(
         (row["user_number"] for row in dump["user_profiles"]), default=0
     )
     print()
+    if advance_sequence(max_user):
+        ok(
+            "séquence user_number ajustée — "
+            f"prochain numéro : {max_user + 1}"
+        )
+        return
+
     warn("La séquence user_number n'est pas accessible via l'API REST.")
     print("  Dans le SQL Editor du dashboard, exécute :")
     print(f"    {sequence_sql(max_user)}")
     print(f"  Prochain user_number attendu : {max_user + 1}")
+    if os.environ.get("SUPABASE_ACCESS_TOKEN", "").strip():
+        warn("L'ajustement automatique a échoué ; exécute la commande.")
     incomplete("RESTAURATION INCOMPLÈTE — exécute la commande ci-dessus")
 
 
@@ -635,6 +839,12 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser(
         "list", parents=[common], help="liste les sauvegardes locales"
     )
+    verify = sub.add_parser(
+        "verify",
+        parents=[common],
+        help="compare un fichier à la base, sans écrire",
+    )
+    verify.add_argument("file", help="fichier JSON à vérifier")
     restore = sub.add_parser(
         "restore", parents=[common], help="recharge une sauvegarde"
     )
@@ -671,6 +881,8 @@ def main(argv=None) -> None:
 
     if args.cmd == "save":
         do_save()
+    elif args.cmd == "verify":
+        cmd_verify(args.file)
     elif args.cmd == "restore":
         cmd_restore(args.file, args.dry_run, args.allow_empty)
 

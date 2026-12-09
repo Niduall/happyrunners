@@ -6,9 +6,10 @@
 import io
 import json
 import os
+import re
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -516,6 +517,183 @@ class SequenceTest(unittest.TestCase):
         )
 
 
+class GeneratedColumnTest(unittest.TestCase):
+    def test_post_retire_la_colonne_generee(self):
+        captured = {}
+
+        def fake_curl(method, path, body_file=None):
+            captured["body"] = json.loads(
+                Path(body_file).read_text(encoding="utf-8")
+            )
+            return b""
+
+        row = {
+            "week_key": "2026-10-21",
+            "user_number": 1,
+            "has_trace": True,
+        }
+        with mock.patch.object(backup, "curl", side_effect=fake_curl):
+            backup.api_post("weekly_runs", row)
+
+        self.assertNotIn("has_trace", captured["body"])
+        self.assertEqual(captured["body"]["week_key"], "2026-10-21")
+
+    def test_toutes_les_colonnes_generees_sont_exclues(self):
+        # Garde-fou : une future colonne `GENERATED ALWAYS` dans schema.sql
+        # doit être ajoutée à TABLE_READ_ONLY_COLUMNS, sinon le restore casse
+        # au milieu de la réinsertion.
+        sql = (backup.ROOT / "schema.sql").read_text(encoding="utf-8")
+        table = None
+        generated = set()
+
+        for line in sql.splitlines():
+            created = re.match(
+                r"\s*CREATE TABLE(?:\s+IF NOT EXISTS)?\s+([a-z_]+)",
+                line,
+                re.IGNORECASE,
+            )
+            if created:
+                table = created.group(1)
+                continue
+            if re.match(r"\s*\);", line):
+                table = None
+                continue
+            column = re.match(
+                r"\s*([a-z_]+)\s+.*GENERATED ALWAYS",
+                line,
+                re.IGNORECASE,
+            )
+            if column and table:
+                generated.add((table, column.group(1)))
+
+        expected = {
+            (table, column)
+            for table, columns in backup.TABLE_READ_ONLY_COLUMNS.items()
+            for column in columns
+        }
+        self.assertEqual(generated, expected)
+
+
+class CompareTest(unittest.TestCase):
+    def test_contenu_identique(self):
+        rows = [{"week_key": "w", "user_number": 1, "distance_km": 8.4}]
+        self.assertIsNone(backup.compare_table("weekly_runs", rows, list(rows)))
+
+    def test_valeur_differente(self):
+        expected = [
+            {"week_key": "w", "user_number": 1, "distance_km": 8.4}
+        ]
+        actual = [
+            {"week_key": "w", "user_number": 1, "distance_km": 8.5}
+        ]
+        problem = backup.compare_table("weekly_runs", expected, actual)
+        self.assertIn("contenu différent", problem)
+        self.assertIn("distance_km", problem)
+        # Le message ne recopie pas les données personnelles.
+        self.assertNotIn("8.4", problem)
+        self.assertNotIn("8.5", problem)
+
+    def test_ligne_manquante(self):
+        expected = [
+            {"week_key": "w", "user_number": 1, "distance_km": 8.4}
+        ]
+        problem = backup.compare_table("weekly_runs", expected, [])
+        self.assertIn("absente", problem)
+
+    def test_ligne_en_trop(self):
+        actual = [
+            {"week_key": "w", "user_number": 1, "distance_km": 8.4}
+        ]
+        problem = backup.compare_table("weekly_runs", [], actual)
+        self.assertIn("en trop", problem)
+
+    def test_colonne_generee_ignoree(self):
+        expected = [
+            {
+                "week_key": "w",
+                "user_number": 1,
+                "points": [],
+                "has_trace": False,
+            }
+        ]
+        actual = [
+            {
+                "week_key": "w",
+                "user_number": 1,
+                "points": [],
+                "has_trace": True,
+            }
+        ]
+        self.assertIsNone(backup.compare_table("weekly_runs", expected, actual))
+
+
+class SequenceAutoTest(unittest.TestCase):
+    def test_ref_projet(self):
+        with mock.patch.dict(
+            os.environ,
+            {
+                "VITE_SUPABASE_URL": (
+                    "https://lhotfhhatcxuhoazgtns.supabase.co"
+                )
+            },
+        ):
+            self.assertEqual(
+                backup.project_ref(), "lhotfhhatcxuhoazgtns"
+            )
+
+    def test_sans_token_reste_manuel(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("SUPABASE_ACCESS_TOKEN", None)
+            with mock.patch.object(backup, "management_sql") as sql:
+                self.assertFalse(backup.advance_sequence(5))
+                sql.assert_not_called()
+
+    def test_avec_token_ajuste_la_sequence(self):
+        with mock.patch.dict(
+            os.environ, {"SUPABASE_ACCESS_TOKEN": "pat"}
+        ):
+            with mock.patch.object(backup, "management_sql") as sql:
+                self.assertTrue(backup.advance_sequence(5))
+                sql.assert_called_once_with(
+                    "SELECT setval('user_number_seq', 6, false);"
+                )
+
+    def test_echec_management_reste_manuel(self):
+        with mock.patch.dict(
+            os.environ, {"SUPABASE_ACCESS_TOKEN": "pat"}
+        ):
+            with mock.patch.object(
+                backup, "management_sql", side_effect=RuntimeError("403")
+            ):
+                with redirect_stdout(io.StringIO()) as out:
+                    self.assertFalse(backup.advance_sequence(5))
+                self.assertIn("non ajustée", out.getvalue())
+
+    def test_le_pat_ne_passe_pas_en_argument(self):
+        seen = {}
+
+        def fake_run(cmd, capture_output):
+            header = next(arg for arg in cmd if arg.startswith("@"))[1:]
+            seen["cmd"] = cmd
+            seen["header"] = Path(header).read_text(encoding="utf-8")
+            return mock.Mock(returncode=0, stdout=b"[]", stderr=b"")
+
+        with mock.patch.dict(
+            os.environ,
+            {
+                "SUPABASE_ACCESS_TOKEN": "secret-pat",
+                "VITE_SUPABASE_URL": "https://abc.supabase.co",
+            },
+        ):
+            with mock.patch.object(
+                backup.subprocess, "run", side_effect=fake_run
+            ):
+                backup.management_sql("SELECT 1;")
+
+        self.assertNotIn("secret-pat", " ".join(seen["cmd"]))
+        self.assertIn("secret-pat", seen["header"])
+
+
 class EnvTest(unittest.TestCase):
     def test_env_prime_sur_le_shell(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -559,6 +737,101 @@ class ListTest(unittest.TestCase):
             # 2 profils + 1 parcours + 1 présence + 1 vote = 5.
             # Sans le filtrage, _meta ajouterait ses 4 clés.
             self.assertIn("5 lignes", out.getvalue())
+
+
+class RestoreFailureTest(unittest.TestCase):
+    def test_echec_indique_le_point_de_retour(self):
+        dump = make_dump()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "dump.json"
+            path.write_text(json.dumps(dump), encoding="utf-8")
+            pre = Path(tmp) / "pre.json"
+
+            with mock.patch.object(
+                backup,
+                "api_base",
+                return_value="https://abc.supabase.co",
+            ):
+                with mock.patch.object(
+                    backup, "do_save", return_value=pre
+                ):
+                    with mock.patch.object(backup, "api_delete_all"):
+                        with mock.patch.object(
+                            backup,
+                            "api_post",
+                            side_effect=RuntimeError("boom"),
+                        ):
+                            with mock.patch(
+                                "builtins.input", return_value="OUI"
+                            ):
+                                with redirect_stdout(io.StringIO()):
+                                    with redirect_stderr(
+                                        io.StringIO()
+                                    ) as err:
+                                        with self.assertRaises(
+                                            SystemExit
+                                        ) as exc:
+                                            backup.cmd_restore(
+                                                str(path), False, False
+                                            )
+
+        self.assertEqual(exc.exception.code, 1)
+        output = err.getvalue()
+        self.assertIn("boom", output)
+        self.assertIn("Sauvegarde préalable", output)
+        self.assertIn(str(pre), output)
+
+
+class VerifyTest(unittest.TestCase):
+    def _write(self, dump: dict, folder: str) -> Path:
+        path = Path(folder) / "dump.json"
+        path.write_text(json.dumps(dump), encoding="utf-8")
+        return path
+
+    def test_fichier_conforme(self):
+        dump = make_dump()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(dump, tmp)
+            with mock.patch.dict(
+                os.environ,
+                {"VITE_SUPABASE_URL": "https://abc.supabase.co"},
+            ):
+                with mock.patch.object(
+                    backup,
+                    "api_get",
+                    side_effect=lambda table: dump[table],
+                ):
+                    with redirect_stdout(io.StringIO()) as out:
+                        backup.cmd_verify(str(path))
+
+        self.assertIn("correspond à la base", out.getvalue())
+
+    def test_divergence_refusee(self):
+        dump = make_dump()
+
+        def fake_get(table):
+            if table == "messages":
+                return [
+                    {"id": "m1", "user_number": 1, "body": "autre"}
+                ]
+            return dump[table]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(dump, tmp)
+            with mock.patch.dict(
+                os.environ,
+                {"VITE_SUPABASE_URL": "https://abc.supabase.co"},
+            ):
+                with mock.patch.object(
+                    backup, "api_get", side_effect=fake_get
+                ):
+                    with redirect_stdout(io.StringIO()):
+                        with redirect_stderr(io.StringIO()) as err:
+                            with self.assertRaises(SystemExit) as exc:
+                                backup.cmd_verify(str(path))
+
+        self.assertEqual(exc.exception.code, 1)
+        self.assertIn("ne correspond pas", err.getvalue())
 
 
 class ParserTest(unittest.TestCase):

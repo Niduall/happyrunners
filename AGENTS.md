@@ -1083,6 +1083,7 @@ décrit. `src/services/schema.test.ts` vérifie que les deux ne divergent pas.
 ```bash
 python3 backup.py save                  # exporte la prod (hors dépôt)
 python3 backup.py list                  # backups disponibles
+python3 backup.py verify <fichier>      # compare un fichier à la base, sans écrire
 python3 backup.py restore <fichier>     # ⚠️ remplace le contenu des tables
 python3 backup.py restore <fichier> --dry-run
 python3 backup.py save --env .env.test  # cible la base de test
@@ -1094,11 +1095,15 @@ historique compris. Un dump de format 2 (sans `weekly_runs`), 3 (sans
 table manquante est simplement vide. Un dump de format 5 contenait
 `device_links` et `import_proposals` : elles sont **ignorées** à la
 restauration, le schéma ne les connaît plus. `restore` valide le
-fichier, sauvegarde l'état courant, supprime dans l'ordre inverse et vérifie
-les comptes. Il refuse aussi un dump contenant un vote sans présence `going`
-(ancien vote orphelin), avant toute suppression. Il sort en **code 2** tant que
-le `setval` de `user_number_seq` n'a pas été exécuté. Tests hors ligne :
-`python3 -m unittest test_backup.py -v`.
+fichier, sauvegarde l'état courant, supprime dans l'ordre inverse puis
+**compare le contenu relu au fichier**, pas seulement les comptes. Les
+colonnes calculées (`weekly_runs.has_trace`) sont retirées avant l'INSERT et
+recalculées par la base. Un écart affiche la sauvegarde préalable et la
+commande de retour arrière. Il refuse aussi un dump contenant un vote sans
+présence `going` (ancien vote orphelin), avant toute suppression. Si
+`SUPABASE_ACCESS_TOKEN` est défini, le `setval` de `user_number_seq` est
+appliqué via l'API Management ; sinon le script sort en **code 2** et affiche
+la commande SQL. Tests hors ligne : `python3 -m unittest test_backup.py -v`.
 
 **Sauvegarde planifiée** : `.github/workflows/backup.yml` lance `save` chaque
 jour à 3 h UTC et conserve un artefact chiffré 30 jours. Secrets requis :

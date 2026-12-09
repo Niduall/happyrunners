@@ -68,6 +68,7 @@ Pour reconstruire une base neuve : jouer `schema.sql`, puis
 ```bash
 python3 backup.py save                  # exporte la prod dans backups/<date>.json
 python3 backup.py list                  # backups disponibles, sans réseau
+python3 backup.py verify <fichier>      # compare le fichier à la base, sans écrire
 python3 backup.py restore <fichier>     # ⚠️ REMPLACE le contenu des tables
 ```
 
@@ -88,12 +89,23 @@ format 5 contenait `device_links` et `import_proposals`, retirées depuis : ces
 tables sont ignorées à la restauration. `restore` valide le
 fichier avant de supprimer quoi que ce soit (tables, comptes, clés
 étrangères), prend automatiquement une sauvegarde
-`happyrunners-pre-restore-<date>.json`, puis vérifie les comptes après
-réécriture. Il refuse aussi un dump contenant un vote sans présence `going`
-(ancien vote orphelin) : la vérification a lieu avant toute suppression.
+`happyrunners-pre-restore-<date>.json`, puis **compare le contenu relu au
+fichier**, table par table. Les colonnes calculées par la base (par exemple
+`weekly_runs.has_trace`) sont ignorées à l'écriture : Postgres les recalcule.
+Un écart de valeur, une ligne manquante ou une ligne en trop fait échouer la
+restauration, avec le chemin de la sauvegarde préalable et la commande pour
+revenir en arrière. Il refuse aussi un dump contenant un vote sans présence
+`going` (ancien vote orphelin) : la vérification a lieu avant toute
+suppression.
 
-La séquence `user_number_seq` n'est pas accessible via l'API REST : à la fin,
-le script affiche la commande SQL à exécuter et **sort avec le code 2**
+`verify` fait la même comparaison **sans rien écrire** : utile pour contrôler
+un artefact téléchargé avant de le restaurer.
+
+La séquence `user_number_seq` n'est pas accessible via l'API REST. Si
+`SUPABASE_ACCESS_TOKEN` est défini dans le fichier d'environnement (PAT
+Supabase, à ajouter dans `.env` ou `.env.test`, jamais versionné), le script
+l'ajuste automatiquement via l'API Management et se termine normalement.
+Sinon, il affiche la commande SQL à exécuter et **sort avec le code 2**
 (« RESTAURATION INCOMPLÈTE »). Tant qu'elle n'est pas passée, la prochaine
 inscription peut échouer.
 

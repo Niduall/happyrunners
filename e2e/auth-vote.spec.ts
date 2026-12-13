@@ -8,20 +8,21 @@ test('connexion, présence et vote pour un parcours', async ({ page }) => {
   await going.click()
   await expect(going).toHaveAttribute('aria-pressed', 'true')
 
+  // La ligne de parcours entière est le bouton de vote : son nom accessible
+  // contient la distance (« … km »). Les boutons de tracé sont écartés par
+  // leur aria-label « Voir le tracé ».
+  const vote = page.getByRole('button', { name: /km/ }).first()
+  await expect(vote).toBeVisible()
+
   // Repart d'un état propre si un run précédent a laissé un vote.
-  const myChoice = page.getByRole('button', { name: 'Mon choix' })
-  if ((await myChoice.count()) > 0) {
-    await myChoice.first().click()
-    await expect(myChoice).toHaveCount(0)
+  if ((await vote.getAttribute('aria-pressed')) === 'true') {
+    await vote.click()
+    await expect(vote).toHaveAttribute('aria-pressed', 'false')
   }
 
-  const vote = page.getByRole('button', { name: 'Je veux celui-ci' }).first()
-  await expect(vote).toBeVisible()
   await vote.click()
-
-  const chosen = page.getByRole('button', { name: 'Mon choix' })
-  await expect(chosen).toHaveCount(1)
-  await expect(chosen).toHaveAttribute('aria-pressed', 'true')
+  await expect(vote).toHaveAttribute('aria-pressed', 'true')
+  await expect(vote).toContainText('1 personne')
 })
 
 test.afterEach(async ({ page }) => {

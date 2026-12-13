@@ -24,15 +24,10 @@ vi.mock('../lib/supabase', () => {
   }
 
   return {
+    // Le client réel est un PostgrestClient : seuls `from()` et `rpc()` existent.
     supabase: {
       from: () => mockQuery,
-      auth: {
-        signInWithOtp: () => Promise.resolve({ error: null }),
-        signOut: () => Promise.resolve({ error: null }),
-        onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
-        getSession: () => Promise.resolve({ data: { session: null } }),
-        getUser: () => Promise.resolve({ data: { user: null } }),
-      },
+      rpc: () => Promise.resolve({ data: null, error: null }),
     },
   }
 })

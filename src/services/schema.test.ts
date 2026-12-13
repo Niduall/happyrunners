@@ -13,6 +13,7 @@ import pinMigration from '../../migrations/2026-11-30_message_epingle.sql?raw'
 import wideReactionsMigration from '../../migrations/2026-12-01_reactions_elargies.sql?raw'
 import lastSeenMigration from '../../migrations/2026-12-01_derniere_visite.sql?raw'
 import runDurationMigration from '../../migrations/2026-12-09_temps_sortie.sql?raw'
+import mergeProfilesMigration from '../../migrations/2026-12-09_fusion_profils.sql?raw'
 
 /**
  * schema.sql est la source de vérité de la structure de la base.
@@ -748,5 +749,97 @@ describe('migration 2026-11-10 (tâche 34)', () => {
   it('applique tout ou rien', () => {
     expect(repliesMigration).toMatch(/^BEGIN;/m)
     expect(repliesMigration.trimEnd().endsWith('COMMIT;')).toBe(true)
+  })
+})
+
+/** Extrait le texte d'une fonction SQL, jusqu'à son `$$;` de fin. */
+function sqlFunction(source: string, name: string): string {
+  const start = source.indexOf(`CREATE OR REPLACE FUNCTION ${name}(`)
+  expect(start).toBeGreaterThan(-1)
+  const end = source.indexOf('$$;', start)
+  expect(end).toBeGreaterThan(start)
+  return source.slice(start, end + 3)
+}
+
+describe('fusion de deux profils (doublons)', () => {
+  const merge = sqlFunction(schema, 'merge_profiles')
+  const preview = sqlFunction(schema, 'merge_profiles_preview')
+
+  it('déclare les deux fonctions, dans schema.sql et la migration', () => {
+    for (const source of [schema, mergeProfilesMigration]) {
+      expect(source).toMatch(/CREATE OR REPLACE FUNCTION merge_profiles\(/)
+      expect(source).toMatch(
+        /CREATE OR REPLACE FUNCTION merge_profiles_preview\(/
+      )
+      expect(source).toMatch(
+        /GRANT EXECUTE ON FUNCTION merge_profiles\(integer, integer\)/
+      )
+    }
+  })
+
+  it('protège les fonctions par SECURITY DEFINER et un search_path fixe', () => {
+    for (const fn of [merge, preview]) {
+      // `messages` n'a aucune politique UPDATE : sans DEFINER, une fusion en
+      // anon ne pourrait pas réattribuer les messages.
+      expect(fn).toMatch(/SECURITY DEFINER/)
+      expect(fn).toMatch(/SET search_path = public/)
+    }
+  })
+
+  it('garde le même corps dans schema.sql et dans la migration', () => {
+    // Le schéma est la source de vérité ; la migration doit appliquer
+    // exactement la même fonction sur les bases existantes.
+    for (const name of ['merge_profiles', 'merge_profiles_preview']) {
+      expect(sqlFunction(mergeProfilesMigration, name)).toBe(
+        sqlFunction(schema, name)
+      )
+    }
+  })
+
+  it('réattribue toutes les tables qui référencent un profil', () => {
+    for (const table of [
+      'attendances',
+      'participations',
+      'weekly_runs',
+      'weekly_run_skips',
+      'message_reactions',
+      'messages',
+      'notification_preferences',
+      'push_subscriptions',
+    ]) {
+      expect(merge).toMatch(new RegExp(`UPDATE ${table}\\b`))
+    }
+    expect(merge).toMatch(/SET reply_to_user_number = p_target/)
+  })
+
+  it('refuse un profil avec lui-même, ou introuvable', () => {
+    for (const fn of [merge, preview]) {
+      expect(fn).toMatch(/p_source = p_target/)
+      expect(fn).toMatch(/Profil à fusionner introuvable/)
+      expect(fn).toMatch(/Profil à conserver introuvable/)
+    }
+  })
+
+  it('vérifie qu’aucune référence ne reste avant de supprimer la source', () => {
+    // Une table oubliée par la fonction serait vidée par ON DELETE CASCADE.
+    // `pg_constraint` rend l'oubli visible et bloque la suppression.
+    expect(merge).toMatch(/pg_constraint/)
+    expect(merge).toMatch(/confrelid = 'user_profiles'::regclass/)
+    expect(merge).toMatch(/RAISE EXCEPTION/)
+    expect(merge.indexOf('pg_constraint')).toBeLessThan(
+      merge.indexOf('DELETE FROM user_profiles')
+    )
+  })
+
+  it('ne modifie rien dans l’aperçu', () => {
+    expect(preview).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/)
+  })
+
+  it('est rejouable et ne touche aucune donnée à l’application', () => {
+    // La migration ne fait que créer/remplacer des fonctions. Les DELETE sont
+    // dans le corps de `merge_profiles`, exécuté seulement à l'appel.
+    expect(mergeProfilesMigration).toMatch(/CREATE OR REPLACE FUNCTION/)
+    expect(mergeProfilesMigration).toMatch(/^BEGIN;/m)
+    expect(mergeProfilesMigration.trimEnd().endsWith('COMMIT;')).toBe(true)
   })
 })

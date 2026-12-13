@@ -97,8 +97,9 @@ npm run build      # 0 erreur TypeScript
 | `src/components/ChatMessageBubble.tsx` | bulle, état d'envoi, suppression par l'auteur, rendu d'un GIF |
 | `src/components/BottomNav.tsx` | barre de navigation basse : Accueil, Historique, Ligue, Messages + pastille de non-lus |
 | `src/components/RequireUser.tsx` | réserve une route aux personnes connectées (redirige vers `/`) |
-| `src/pages/Admin.tsx` | console admin : réinitialiser ou retirer le PIN d'une personne |
+| `src/pages/Admin.tsx` | console admin : PIN et fusion de deux profils créés pour la même personne |
 | `src/components/AdminPinResetModal.tsx` | PIN provisoire ou retrait, sans jamais afficher le hash |
+| `src/components/AdminMergeModal.tsx` | aperçu puis confirmation d'une fusion de profils irréversible |
 
 ## Critical Implementation Details
 
@@ -706,6 +707,31 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
   affiche la marche à suivre (demander à un administrateur). Ne pas
   réintroduire un bouton qui déconnecte en laissant croire que le PIN est
   définitif — c'était faux depuis l'ajout de la console.
+
+### Fusion de deux profils (doublons)
+- Chaque ligne de `/admin` a un bouton **Fusionner** : le profil ouvert est
+  celui qui sera **supprimé**, l'admin choisit le profil **conservé**.
+- `getMergeProfilePreview(source, cible)` compte, table par table, ce qui sera
+  déplacé et ce qui sera ignoré. `mergeUserProfiles(source, cible)` exécute la
+  fusion. Les deux appellent des RPC créées par la migration
+  `2026-12-09_fusion_profils.sql` (reprises dans `schema.sql`).
+- La fusion est **atomique** : une seule transaction. En cas d'erreur, rien
+  n'est modifié. Le profil source n'est supprimé qu'après vérification
+  qu'aucune ligne ne pointe encore vers lui (`pg_constraint`).
+- **Conflit** (même semaine, même message, mêmes préférences) : le profil
+  **conservé** fait foi. Les lignes ignorées sont comptées dans le résumé.
+  Les triggers métier restent actifs : un vote exige une présence `going` et
+  une sortie déclarée l'emporte sur « je n'ai pas couru ».
+- `messages` n'a **aucune politique UPDATE** : `merge_profiles` est donc
+  `SECURITY DEFINER` avec `search_path = public`, comme `pin_message`.
+- **Le profil de la session en cours ne peut pas être la source** : l'identité
+  locale pointerait vers un profil supprimé. Il faut d'abord se connecter avec
+  le profil à conserver.
+- La confirmation exige une case à cocher explicite. Ne pas rendre l'action
+  « silencieuse » : la suppression est définitive et il n'y a pas de retour
+  arrière depuis l'application.
+- Comme le reste de l'admin, l'accès repose sur le code du bundle et la RLS
+  ouverte : ce n'est **pas** une authentification forte.
 
 ### PIN et appareil de confiance
 - Un PIN saisi n'est **pas redemandé à chaque ouverture**. `pinTrust.ts`

@@ -1,6 +1,6 @@
 # Feuille de route — HappyRunners
 
-Dernière mise à jour : **8 décembre 2026**
+Dernière mise à jour : **13 décembre 2026**
 
 Cette feuille de route garde les idées d’amélioration et les fonctionnalités
 envisagées, avec leur priorité et leur coût. Elle ne remplace pas `AGENTS.md`
@@ -141,13 +141,16 @@ instantané de plus de 30 jours est ignoré plutôt que présenté comme actuel.
 |---|---|---|---|
 | **GIF dans le chat** | Un bouton GIF ouvre un sélecteur KLIPY (tendances et recherche) au-dessus du composeur. Le GIF est un message dont le corps est l'URL du fichier : aucune migration, même purge de 30 jours, même suppression, mêmes réactions. Seuls les fichiers servis par KLIPY sont rendus en image ; une URL d'un autre hôte reste du texte. Le bouton reste masqué sans `VITE_KLIPY_API_KEY`. Tenor ayant fermé son API le 30 juin 2026, KLIPY le remplace ; sa clé de test est gratuite (100 appels/h), la clé de production s'obtient dans le Partner Panel. | S/M | ✅ Livré |
 
+## Livré — Fusion des profils en double (13 décembre 2026)
+
+| Tâche | Pourquoi | Effort | État |
+|---|---|---|---|
+| **Fusion des doublons de profil** | Dans `/admin`, chaque profil a un bouton « Fusionner ». L’aperçu compte les présences, votes, sorties, « pas couru », réactions, messages, réponses citées et notifications qui seront rattachés au profil conservé. La fusion est **atomique** en base (une seule transaction) : le profil conservé fait foi en cas de conflit, puis le profil source est supprimé. Le profil de la session en cours ne peut pas être supprimé, et une confirmation explicite est obligatoire. Migration `2026-12-09_fusion_profils.sql`. | M | ✅ Livré |
+
 ## À faire ensuite
 
-### Priorité 3 — selon le besoin réel
-
-| Idée | Détail | Effort |
-|---|---|---|
-| **Fusion des doublons de profil** | Console admin : repérer deux profils créés pour la même personne. Opération sensible (votes, réactions, présences à reporter). | M |
+Rien de planifié pour l’instant. Les pistes ci-dessous sont explorées, pas
+engagées.
 
 ## Exploré plus tard — montres et plateformes
 

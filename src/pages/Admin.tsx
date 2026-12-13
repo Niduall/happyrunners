@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, KeyRound, Search, ShieldCheck, ShieldOff } from 'lucide-react'
+import { ArrowLeft, GitMerge, KeyRound, Search, ShieldCheck, ShieldOff } from 'lucide-react'
 import { Button } from '../components/ui/Button'
 import { Card, CardContent } from '../components/ui/Card'
+import { AdminMergeModal } from '../components/AdminMergeModal'
 import { AdminPinResetModal } from '../components/AdminPinResetModal'
 import { useAuth } from '../hooks/useAuth'
 import { verifyAdminCode } from '../services/adminCode'
 import {
+  getMergeProfilePreview,
   getProfilesWithPinStatus,
+  mergeUserProfiles,
   removeUserPin,
   resetUserPin,
   type ProfileWithPinStatus,
@@ -32,7 +35,7 @@ function normalize(value: string): string {
  */
 export function Admin() {
   const navigate = useNavigate()
-  const { adminLockEnabled } = useAuth()
+  const { adminLockEnabled, user } = useAuth()
 
   const [unlocked, setUnlocked] = useState(false)
   const [code, setCode] = useState('')
@@ -42,6 +45,9 @@ export function Admin() {
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [pending, setPending] = useState<ProfileWithPinStatus | null>(null)
+  const [mergeSource, setMergeSource] = useState<ProfileWithPinStatus | null>(
+    null
+  )
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -115,6 +121,14 @@ export function Admin() {
         row.user_number === profile.user_number ? { ...row, hasPin: false } : row
       )
     )
+  }
+
+  const handleMerge = async (source: number, target: number) => {
+    const summary = await mergeUserProfiles(source, target)
+    // Le profil source a disparu : on recharge pour retirer sa ligne et
+    // récupérer un éventuel PIN transféré au profil conservé.
+    await load()
+    return summary
   }
 
   return (
@@ -206,11 +220,13 @@ export function Admin() {
             <Card>
               <CardContent className="space-y-4">
                 <div>
-                  <h2 className="font-semibold text-gray-900">Réinitialiser un PIN</h2>
+                  <h2 className="font-semibold text-gray-900">Gérer les profils</h2>
                   <p className="mt-1 text-sm text-gray-500">
-                    Pour une personne qui a oublié son code. Le contenu du PIN
-                    n'est jamais affiché : tu en choisis un nouveau, ou tu retires
-                    la protection.
+                    Réinitialise le PIN d’une personne qui a oublié son code. Le
+                    contenu n’est jamais affiché : tu en choisis un nouveau, ou
+                    tu retires la protection. « Fusionner » rattache les données
+                    d’un profil en double à celui que tu conserves, puis le
+                    supprime.
                   </p>
                 </div>
 
@@ -302,14 +318,25 @@ export function Admin() {
                           </div>
                         </div>
 
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setPending(profile)}
-                          aria-label={`Gérer le PIN de ${profile.first_name} ${profile.last_name}`}
-                        >
-                          {profile.hasPin ? 'Réinitialiser' : 'Définir un PIN'}
-                        </Button>
+                        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setMergeSource(profile)}
+                            aria-label={`Fusionner le profil de ${profile.first_name} ${profile.last_name}`}
+                          >
+                            <GitMerge className="h-4 w-4" aria-hidden="true" />
+                            Fusionner
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setPending(profile)}
+                            aria-label={`Gérer le PIN de ${profile.first_name} ${profile.last_name}`}
+                          >
+                            {profile.hasPin ? 'Réinitialiser' : 'Définir un PIN'}
+                          </Button>
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -332,6 +359,17 @@ export function Admin() {
           onClose={() => setPending(null)}
           onResetPin={(pin) => handleResetPin(pending, pin)}
           onRemovePin={() => handleRemovePin(pending)}
+        />
+      )}
+
+      {mergeSource && (
+        <AdminMergeModal
+          source={mergeSource}
+          profiles={profiles}
+          currentUserNumber={user?.id}
+          onClose={() => setMergeSource(null)}
+          onPreview={getMergeProfilePreview}
+          onMerge={handleMerge}
         />
       )}
     </div>

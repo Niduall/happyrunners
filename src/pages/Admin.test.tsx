@@ -5,7 +5,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { Admin } from './Admin'
 import { AuthProvider } from '../hooks/useAuth'
 import {
+  getMergeProfilePreview,
   getProfilesWithPinStatus,
+  mergeUserProfiles,
   removeUserPin,
   resetUserPin,
 } from '../services/supabaseService'
@@ -15,12 +17,16 @@ vi.mock('../services/supabaseService', async (importOriginal) => {
   return {
     ...actual,
     getProfilesWithPinStatus: vi.fn(),
+    getMergeProfilePreview: vi.fn(),
+    mergeUserProfiles: vi.fn(),
     resetUserPin: vi.fn(),
     removeUserPin: vi.fn(),
   }
 })
 
 const mockProfiles = vi.mocked(getProfilesWithPinStatus)
+const mockPreview = vi.mocked(getMergeProfilePreview)
+const mockMerge = vi.mocked(mergeUserProfiles)
 const mockReset = vi.mocked(resetUserPin)
 const mockRemove = vi.mocked(removeUserPin)
 
@@ -52,6 +58,15 @@ beforeEach(() => {
   // Le code admin est lu au rendu de l'AuthProvider.
   vi.stubEnv('VITE_ADMIN_CODE', 'secret')
   mockProfiles.mockResolvedValue(PROFILES)
+  mockPreview.mockResolvedValue({
+    attendances: { source: 1, target: 0, conflicts: 0 },
+  })
+  mockMerge.mockResolvedValue({
+    source: 14,
+    target: 9,
+    moved: { attendances: 1 },
+    dropped: { attendances: 0 },
+  })
   mockReset.mockResolvedValue(undefined)
   mockRemove.mockResolvedValue(undefined)
 })
@@ -194,5 +209,54 @@ describe('Admin — réinitialisation', () => {
       'Impossible de charger la liste'
     )
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+  })
+})
+
+describe('Admin — fusion de profils', () => {
+  it('ouvre l’aperçu, fusionne et retire le profil source de la liste', async () => {
+    mockProfiles
+      .mockResolvedValueOnce(PROFILES)
+      .mockResolvedValueOnce(
+        PROFILES.filter((profile) => profile.user_number !== 14)
+      )
+    const user = userEvent.setup()
+    renderAdmin()
+    await unlock(user)
+    await screen.findByText('Julie Moudin')
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Fusionner le profil de Julie Moudin',
+      })
+    )
+
+    expect(
+      screen.getByRole('heading', { name: 'Fusionner Julie Moudin' })
+    ).toBeInTheDocument()
+
+    await user.selectOptions(
+      screen.getByLabelText('Profil à conserver'),
+      '9'
+    )
+
+    expect(mockPreview).toHaveBeenCalledWith(14, 9)
+    expect(await screen.findByText('Présences')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(
+      screen.getByRole('button', { name: 'Fusionner définitivement' })
+    )
+
+    expect(mockMerge).toHaveBeenCalledWith(14, 9)
+    expect(await screen.findByText('Fusion faite')).toBeInTheDocument()
+    expect(mockProfiles).toHaveBeenCalledTimes(2)
+
+    await user.click(screen.getByRole('button', { name: 'Terminé' }))
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Fusionner le profil de Julie Moudin',
+      })
+    ).not.toBeInTheDocument()
   })
 })

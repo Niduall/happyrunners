@@ -261,6 +261,63 @@ export async function removeUserPin(userNumber: number): Promise<void> {
   await updateUserProfile(userNumber, { pin_hash: null })
 }
 
+/** Une ligne de l'aperçu de fusion : lignes source, lignes cible, doublons. */
+export interface MergeProfilePreviewRow {
+  source: number
+  target: number
+  conflicts: number
+}
+
+/** Comptes par table renvoyés par `merge_profiles_preview`. */
+export type MergeProfilePreview = Record<string, MergeProfilePreviewRow>
+
+/** Résumé renvoyé par `merge_profiles` après la fusion. */
+export interface MergeProfilesResult {
+  source: number
+  target: number
+  moved: Record<string, number>
+  dropped: Record<string, number>
+}
+
+/**
+ * Compte ce qu'une fusion déplacerait, sans rien écrire.
+ *
+ * `source` est le profil supprimé, `target` celui qui est conservé. En cas de
+ * conflit (même semaine, même message), la ligne du profil conservé gagne.
+ */
+export async function getMergeProfilePreview(
+  source: number,
+  target: number
+): Promise<MergeProfilePreview> {
+  const { data, error } = await supabase.rpc('merge_profiles_preview', {
+    p_source: source,
+    p_target: target,
+  })
+
+  if (error) throw error
+  return data as MergeProfilePreview
+}
+
+/**
+ * Fusionne deux profils en une transaction, puis supprime le profil source.
+ *
+ * Toutes les références (présences, votes, messages, réactions, sorties,
+ * notifications) passent au profil conservé. L'opération est définitive :
+ * l'écran admin demande une confirmation explicite avant l'appel.
+ */
+export async function mergeUserProfiles(
+  source: number,
+  target: number
+): Promise<MergeProfilesResult> {
+  const { data, error } = await supabase.rpc('merge_profiles', {
+    p_source: source,
+    p_target: target,
+  })
+
+  if (error) throw error
+  return data as MergeProfilesResult
+}
+
 // ===== ATTENDANCES (réponse globale) =====
 
 /** Une réponse "je viens / je ne viens pas", avec le nom affiché */

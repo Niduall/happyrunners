@@ -65,12 +65,12 @@ const renderMenu = async () => {
       </AuthProvider>
     </MemoryRouter>
   )
-  await screen.findByRole('button', { name: 'Menu utilisateur' })
+  await screen.findByRole('button', { name: /Menu utilisateur/ })
   return user
 }
 
 const openRename = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(screen.getByRole('button', { name: 'Menu utilisateur' }))
+  await user.click(screen.getByRole('button', { name: /Menu utilisateur/ }))
   await user.click(screen.getByRole('button', { name: /Modifier le nom/ }))
   return screen.findByRole('dialog')
 }
@@ -143,7 +143,7 @@ describe('UserMenu — renommage accessible', () => {
 describe('UserMenu — notifications', () => {
   it('ouvre les réglages de notifications depuis le menu', async () => {
     const user = await renderMenu()
-    await user.click(screen.getByRole('button', { name: 'Menu utilisateur' }))
+    await user.click(screen.getByRole('button', { name: /Menu utilisateur/ }))
     await user.click(screen.getByRole('button', { name: 'Notifications' }))
 
     expect(
@@ -160,7 +160,7 @@ describe('UserMenu — notifications', () => {
     })
 
     const user = await renderMenu()
-    await user.click(screen.getByRole('button', { name: 'Menu utilisateur' }))
+    await user.click(screen.getByRole('button', { name: /Menu utilisateur/ }))
     await user.click(screen.getByRole('button', { name: 'Déconnexion' }))
 
     await waitFor(() => expect(disable).toHaveBeenCalledOnce())
@@ -174,7 +174,7 @@ describe('UserMenu — notifications', () => {
     mockPush.mockReturnValue({ ...pushState(), disable })
 
     const user = await renderMenu()
-    await user.click(screen.getByRole('button', { name: 'Menu utilisateur' }))
+    await user.click(screen.getByRole('button', { name: /Menu utilisateur/ }))
     await user.click(screen.getByRole('button', { name: 'Déconnexion' }))
 
     expect(disable).not.toHaveBeenCalled()
@@ -187,7 +187,7 @@ describe('UserMenu — notifications', () => {
 describe('UserMenu — accès administration', () => {
   it('reste absent quand aucun code admin n’est configuré', async () => {
     const user = await renderMenu()
-    await user.click(screen.getByRole('button', { name: 'Menu utilisateur' }))
+    await user.click(screen.getByRole('button', { name: /Menu utilisateur/ }))
 
     expect(
       screen.queryByRole('button', { name: 'Administration' })
@@ -197,7 +197,7 @@ describe('UserMenu — accès administration', () => {
   it('ouvre la console quand le code admin est configuré', async () => {
     vi.stubEnv('VITE_ADMIN_CODE', 'secret')
     const user = await renderMenu()
-    await user.click(screen.getByRole('button', { name: 'Menu utilisateur' }))
+    await user.click(screen.getByRole('button', { name: /Menu utilisateur/ }))
     await user.click(screen.getByRole('button', { name: 'Administration' }))
 
     expect(screen.getByTestId('location')).toHaveTextContent('/admin')

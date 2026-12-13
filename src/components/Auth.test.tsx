@@ -536,13 +536,13 @@ describe('UserMenu — accès aux options du profil', () => {
     render(<Both />)
     await waitFor(() => expect(screen.getByLabelText('Prénom')).toBeInTheDocument())
     // Pas connecté → pas de menu
-    expect(screen.queryByLabelText('Menu utilisateur')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Menu utilisateur/)).not.toBeInTheDocument()
 
     mockFind.mockResolvedValue(profile({ user_number: 3 }))
     await fillIdentity(user)
     await user.click(screen.getByRole('button', { name: /Continuer/ }))
 
-    const menuButton = await screen.findByLabelText('Menu utilisateur')
+    const menuButton = await screen.findByLabelText(/Menu utilisateur/)
     await user.click(menuButton)
 
     expect(screen.getByRole('button', { name: /Modifier le nom/ })).toBeInTheDocument()

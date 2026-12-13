@@ -915,6 +915,20 @@ mardi. Ne pas le réintroduire.
   laissait le menu sur « Activer »).
 
 ### Accessibilité (tâche 16)
+- **Audit automatisé** : `e2e/a11y.spec.ts` passe **axe-core** sur l'accueil,
+  l'historique, la ligue et les messages, après connexion, et exige zéro
+  violation. `eslint-plugin-jsx-a11y` n'accepte pas encore ESLint 10 (peer
+  `< 10`) ; axe vérifie le rendu réel et les contrastes calculés. Ajouter une
+  page à la liste quand un nouvel écran principal arrive.
+- **Avatars et puces sans-réponse en `gray-600`** : `gray-500` sur `gray-100`
+  ou sur `primary/5` tombe à 4,39–4,45:1, sous le seuil AA de 4,5:1. Ne pas
+  les « harmoniser » en `gray-500` : le texte est petit (10 à 14 px).
+- **Le menu utilisateur annonce le nom** (`aria-label="Menu utilisateur : …"`) :
+  un `aria-label` qui remplace un texte visible doit contenir ce texte
+  (WCAG 2.5.3, label in name).
+- **Le chat garde un `main`** autour du fil, des bandeaux et du composeur.
+  L'en-tête reste un `banner` hors de ce `main` ; tout le reste doit être dans
+  un landmark, sinon axe signale le composeur comme du contenu flottant.
 - Toute modale : `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, et fermeture par **Échap** — sauf pendant une écriture en cours.
 - Tout champ a un `<label htmlFor>` ; sinon un `aria-label` explicite.
 - Les erreurs dynamiques portent `role="alert"` (jamais un simple texte rouge).
@@ -1213,6 +1227,7 @@ Fichiers à connaître (liste **non exhaustive** — `ls src/**/*.test.*` pour l
 | `src/pages/Home.messages.test.tsx` | Messages absent sans identité, présent une fois connecté |
 | `src/config/vercelConfig.test.ts` | repli SPA de Vercel : toute route inconnue → `index.html` |
 | `src/pages/Admin.test.tsx` | code admin, recherche, réinitialisation et retrait du PIN |
+| `e2e/a11y.spec.ts` | axe-core : accueil, historique, ligue, messages sans violation |
 | `src/components/AdminPinResetModal.test.tsx` | validation du PIN, confirmation, retrait, panne |
 | `src/test/setup.ts` | mock Supabase global + cleanup |
 
@@ -1230,6 +1245,8 @@ les scénarios tournent **uniquement sur la base de test** (`.env.test`).
 
 - Trois parcours : connexion → présence/vote, envoi d'un message avec réponse
   citée, réaction puis « qui a réagi ».
+- Un audit **axe-core** (`e2e/a11y.spec.ts`) scanne l'accueil, l'historique, la
+  ligue et les messages : zéro violation attendue.
 - Compte dédié **Test E2E** (prénom/nom), créé au premier passage via
   « Passer sans PIN ». Ses messages sont supprimés en fin de scénario ; sa
   présence est remise à « Pas cette semaine ».

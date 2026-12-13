@@ -84,7 +84,7 @@ function Avatar({
   muted?: boolean
 }) {
   const dimension = size === 'md' ? 'w-7 h-7 text-xs' : 'w-5 h-5 text-[10px]'
-  const tone = muted ? 'bg-gray-100 text-gray-500' : colorFor(row.userNumber)
+  const tone = muted ? 'bg-gray-100 text-gray-600' : colorFor(row.userNumber)
 
   return (
     <span
@@ -152,7 +152,7 @@ function NameChips({ rows, currentUserNumber }: ParticipantsTableProps) {
             }`}
           >
             <Avatar row={row} size="sm" muted />
-            <span className="text-sm text-gray-500">
+            <span className="text-sm text-gray-600">
               {row.firstName} {row.lastName}
               <MeMarker isMe={isMe} />
             </span>

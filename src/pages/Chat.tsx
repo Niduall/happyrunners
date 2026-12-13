@@ -196,157 +196,161 @@ export function Chat() {
         </div>
       </header>
 
-      {error && (
-        <p
-          role="alert"
-          className="shrink-0 border-b border-error/20 bg-error/5 px-4 py-2 text-center text-sm text-error"
-        >
-          {error}
-        </p>
-      )}
+      {/* Tout le contenu hors en-tête vit dans `main` : sans landmark, axe
+          signale le composeur comme du contenu flottant. */}
+      <main className="flex min-h-0 flex-1 flex-col">
+        {error && (
+          <p
+            role="alert"
+            className="shrink-0 border-b border-error/20 bg-error/5 px-4 py-2 text-center text-sm text-error"
+          >
+            {error}
+          </p>
+        )}
 
-      {pinned && (
-        <div className="shrink-0 border-b border-accent/20 bg-accent-light">
-          <div className="mx-auto flex max-w-3xl items-start gap-2 px-4 py-2">
-            <Pin className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={() => scrollToMessage(pinned.id)}
-              className="min-w-0 flex-1 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              aria-label="Aller au message épinglé"
-            >
-              <span className="block text-xs font-medium text-accent">
-                Message épinglé · {names.get(pinned.user_number) ?? 'Quelqu’un'}
-              </span>
-              <span className="block truncate text-sm text-gray-700">
-                {messagePreview(pinned.body)}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void unpin()}
-              aria-label="Retirer l’épingle"
-              title="Retirer l’épingle"
-              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-accent/10 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+        {pinned && (
+          <div className="shrink-0 border-b border-accent/20 bg-accent-light">
+            <div className="mx-auto flex max-w-3xl items-start gap-2 px-4 py-2">
+              <Pin className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => scrollToMessage(pinned.id)}
+                className="min-w-0 flex-1 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                aria-label="Aller au message épinglé"
+              >
+                <span className="block text-xs font-medium text-accent">
+                  Message épinglé · {names.get(pinned.user_number) ?? 'Quelqu’un'}
+                </span>
+                <span className="block truncate text-sm text-gray-700">
+                  {messagePreview(pinned.body)}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void unpin()}
+                aria-label="Retirer l’épingle"
+                title="Retirer l’épingle"
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-accent/10 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div
+          ref={listRef}
+          role="log"
+          aria-live="polite"
+          aria-label="Messages du groupe"
+          className="flex-1 overflow-y-auto"
+          onScroll={() => {
+            const element = listRef.current
+            if (!element) return
+            atBottomRef.current =
+              element.scrollHeight - element.scrollTop - element.clientHeight <
+              FOLLOW_THRESHOLD_PX
+          }}
+        >
+          <div
+            ref={contentRef}
+            className="mx-auto max-w-3xl space-y-3 px-4 py-4"
+          >
+            {loading && messages.length === 0 && (
+              <div className="flex justify-center py-12">
+                <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
+              </div>
+            )}
+
+            {!loading && messages.length === 0 && (
+              <p className="py-16 text-center text-sm text-gray-500">
+                Aucun message pour l’instant.
+                <br />
+                Lance la conversation.
+              </p>
+            )}
+
+            {days.map((day) => (
+              <section key={day.key} aria-label={day.label}>
+                <div className="my-4 flex items-center gap-3">
+                  <div className="h-px flex-1 bg-gray-200" aria-hidden="true" />
+                  <span className="text-xs text-gray-500">{day.label}</span>
+                  <div className="h-px flex-1 bg-gray-200" aria-hidden="true" />
+                </div>
+
+                <div className="space-y-2">
+                  {day.messages.map((message, index) => {
+                    const previous = day.messages[index - 1]
+                    const grouped = Boolean(
+                      previous &&
+                        previous.user_number === message.user_number &&
+                        Date.parse(message.created_at) -
+                          Date.parse(previous.created_at) <
+                          GROUP_WINDOW_MS
+                    )
+
+                    return (
+                      <div key={message.id} id={`message-${message.id}`}>
+                        <ChatMessageBubble
+                          message={message}
+                          isMine={message.user_number === me}
+                          authorName={names.get(message.user_number) ?? 'Quelqu’un'}
+                          grouped={grouped}
+                          me={me}
+                          names={names}
+                          onDelete={() => void remove(message.id)}
+                          onRetry={() => void retry(message.id)}
+                          onReact={(reaction) => void react(message.id, reaction)}
+                          onPin={() =>
+                            void (message.pinned_at ? unpin() : pin(message.id))
+                          }
+                          onReply={() =>
+                            setReplyTo({
+                              // Un message pas encore enregistré n'a pas
+                              // d'identifiant serveur : la citation garde le
+                              // texte, sans lien.
+                              id: message.status ? null : message.id,
+                              body: message.body,
+                              userNumber: message.user_number,
+                            })
+                          }
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
+              </section>
+            ))}
           </div>
         </div>
-      )}
 
-      <div
-        ref={listRef}
-        role="log"
-        aria-live="polite"
-        aria-label="Messages du groupe"
-        className="flex-1 overflow-y-auto"
-        onScroll={() => {
-          const element = listRef.current
-          if (!element) return
-          atBottomRef.current =
-            element.scrollHeight - element.scrollTop - element.clientHeight <
-            FOLLOW_THRESHOLD_PX
-        }}
-      >
-        <div
-          ref={contentRef}
-          className="mx-auto max-w-3xl space-y-3 px-4 py-4"
-        >
-          {loading && messages.length === 0 && (
-            <div className="flex justify-center py-12">
-              <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
-            </div>
-          )}
+        {hasNew && !composing && (
+          <button
+            type="button"
+            onClick={scrollToBottom}
+            className="fixed bottom-24 left-1/2 z-20 min-h-11 -translate-x-1/2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white shadow-lg"
+          >
+            Nouveau message
+          </button>
+        )}
 
-          {!loading && messages.length === 0 && (
-            <p className="py-16 text-center text-sm text-gray-500">
-              Aucun message pour l’instant.
-              <br />
-              Lance la conversation.
-            </p>
-          )}
-
-          {days.map((day) => (
-            <section key={day.key} aria-label={day.label}>
-              <div className="my-4 flex items-center gap-3">
-                <div className="h-px flex-1 bg-gray-200" aria-hidden="true" />
-                <span className="text-xs text-gray-500">{day.label}</span>
-                <div className="h-px flex-1 bg-gray-200" aria-hidden="true" />
-              </div>
-
-              <div className="space-y-2">
-                {day.messages.map((message, index) => {
-                  const previous = day.messages[index - 1]
-                  const grouped = Boolean(
-                    previous &&
-                      previous.user_number === message.user_number &&
-                      Date.parse(message.created_at) -
-                        Date.parse(previous.created_at) <
-                        GROUP_WINDOW_MS
-                  )
-
-                  return (
-                    <div key={message.id} id={`message-${message.id}`}>
-                      <ChatMessageBubble
-                        message={message}
-                        isMine={message.user_number === me}
-                        authorName={names.get(message.user_number) ?? 'Quelqu’un'}
-                        grouped={grouped}
-                        me={me}
-                        names={names}
-                        onDelete={() => void remove(message.id)}
-                        onRetry={() => void retry(message.id)}
-                        onReact={(reaction) => void react(message.id, reaction)}
-                        onPin={() =>
-                          void (message.pinned_at ? unpin() : pin(message.id))
-                        }
-                        onReply={() =>
-                          setReplyTo({
-                            // Un message pas encore enregistré n'a pas
-                            // d'identifiant serveur : la citation garde le
-                            // texte, sans lien.
-                            id: message.status ? null : message.id,
-                            body: message.body,
-                            userNumber: message.user_number,
-                          })
-                        }
-                      />
-                    </div>
-                  )
-                })}
-              </div>
-            </section>
-          ))}
+        <div className="shrink-0 border-t border-gray-200 bg-white">
+          <div className="mx-auto max-w-3xl px-4 py-3">
+            <ChatComposer
+              canWrite={Boolean(user)}
+              onSend={handleSend}
+              onIdentify={() => navigate('/')}
+              replyTo={replyTo}
+              replyToName={
+                replyTo
+                  ? names.get(replyTo.userNumber) ?? 'quelqu’un'
+                  : undefined
+              }
+              onCancelReply={() => setReplyTo(null)}
+            />
+          </div>
         </div>
-      </div>
-
-      {hasNew && !composing && (
-        <button
-          type="button"
-          onClick={scrollToBottom}
-          className="fixed bottom-24 left-1/2 z-20 min-h-11 -translate-x-1/2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white shadow-lg"
-        >
-          Nouveau message
-        </button>
-      )}
-
-      <div className="shrink-0 border-t border-gray-200 bg-white">
-        <div className="mx-auto max-w-3xl px-4 py-3">
-          <ChatComposer
-            canWrite={Boolean(user)}
-            onSend={handleSend}
-            onIdentify={() => navigate('/')}
-            replyTo={replyTo}
-            replyToName={
-              replyTo
-                ? names.get(replyTo.userNumber) ?? 'quelqu’un'
-                : undefined
-            }
-            onCancelReply={() => setReplyTo(null)}
-          />
-        </div>
-      </div>
+      </main>
     </div>
   )
 }

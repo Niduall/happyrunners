@@ -105,7 +105,7 @@ export function UserMenu() {
           variant="ghost"
           size="sm"
           onClick={() => setOpen(!open)}
-          aria-label="Menu utilisateur"
+          aria-label={`Menu utilisateur : ${user.name}`}
           className="flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-3"
         >
           <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">

@@ -5,8 +5,16 @@ test('connexion, présence et vote pour un parcours', async ({ page }) => {
   await loginAsTestUser(page)
 
   const going = page.getByRole('button', { name: 'Je viens' })
+  const attendanceSaved = page.waitForResponse(
+    (response) =>
+      response.url().includes('/rest/v1/attendances') &&
+      response.request().method() === 'POST'
+  )
   await going.click()
   await expect(going).toHaveAttribute('aria-pressed', 'true')
+  // La présence est optimiste : le vote exige une ligne `attendances` en base.
+  // Attendre l'accusé du serveur évite de voter pendant l'écriture.
+  expect((await attendanceSaved).ok()).toBeTruthy()
 
   // La ligne de parcours entière est le bouton de vote : son nom accessible
   // contient la distance (« … km »). Les boutons de tracé sont écartés par

@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test'
  * Compte dédié aux tests E2E, créé sur la base de **test** au premier passage.
  * Sans PIN : les runs suivants se connectent directement par le nom.
  */
-export const TEST_USER = { firstName: 'Test', lastName: 'E2E' }
+const TEST_USER = { firstName: 'Test', lastName: 'E2E' }
 
 /**
  * Connexion par nom. Au premier passage, le profil n'existe pas : on passe

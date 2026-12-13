@@ -17,15 +17,15 @@ const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast'
 /** Fuseau de la requête et des heures renvoyées par Open-Meteo. */
 export const WEATHER_TIMEZONE = 'Europe/Paris'
 
-export const DEFAULT_LAT = 48.6833
-export const DEFAULT_LON = 6.2167
+const DEFAULT_LAT = 48.6833
+const DEFAULT_LON = 6.2167
 
 /** Couverture réelle de l'API : 16 jours */
 export const FORECAST_HORIZON_DAYS = 16
 
 /** Heure du run : 12h30 */
-export const RUN_HOUR = 12
-export const RUN_MINUTES = 30
+const RUN_HOUR = 12
+const RUN_MINUTES = 30
 
 /** Tolérance pour considérer qu'une prévision correspond au run */
 const RUN_WINDOW_MINUTES = 90

@@ -102,5 +102,3 @@ export function weeksBetween(fromKey: string, toKey: string): number {
   const b = Date.UTC(ty, tm - 1, td)
   return Math.round((b - a) / (7 * MS_PER_DAY))
 }
-
-export { SWITCH_HOUR }

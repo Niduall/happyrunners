@@ -262,7 +262,7 @@ export async function removeUserPin(userNumber: number): Promise<void> {
 }
 
 /** Une ligne de l'aperçu de fusion : lignes source, lignes cible, doublons. */
-export interface MergeProfilePreviewRow {
+interface MergeProfilePreviewRow {
   source: number
   target: number
   conflicts: number

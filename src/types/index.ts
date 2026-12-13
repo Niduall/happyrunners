@@ -4,7 +4,6 @@
  * `GPXPoint` : une seule définition, dans `types/supabase.ts`.
  */
 export type {
-  AttendanceStatus,
   GPXPoint,
   Parcours,
   ParcoursSummary,

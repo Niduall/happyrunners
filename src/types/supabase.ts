@@ -42,20 +42,6 @@ export interface ParcoursInsert {
   created_by: number | null
 }
 
-/**
- * Choix du parcours pour la semaine.
- * UNIQUE (user_number, week_key) : une seule ligne par personne et par semaine.
- */
-export interface Participation {
-  id: string
-  parcours_id: string
-  user_number: number
-  status: 'yes' | 'no'
-  week_key: string
-  created_at: string
-  updated_at: string
-}
-
 export interface ParticipationInsert {
   parcours_id: string
   user_number: number
@@ -65,16 +51,6 @@ export interface ParticipationInsert {
 
 /** Réponse globale : est-ce que la personne vient cette semaine ? */
 export type AttendanceStatus = 'going' | 'skip'
-
-/** UNIQUE (week_key, user_number) : une réponse par personne et par semaine */
-export interface Attendance {
-  id: string
-  week_key: string
-  user_number: number
-  status: AttendanceStatus
-  created_at: string
-  updated_at: string
-}
 
 export interface AttendanceInsert {
   week_key: string
@@ -245,20 +221,4 @@ export interface WeeklyRunInsert {
    * `[]` = efface le tracé (passage à un parcours de la liste).
    */
   points?: GPXPoint[]
-}
-
-/**
- * Réponse explicite « je n'ai pas couru » pour un mercredi, par personne.
- *
- * Elle suit la personne d'un appareil à l'autre, contrairement à un repère
- * local. Ce n'est pas `attendances.status = 'skip'` (« pas cette semaine »,
- * une intention) : ici c'est un fait constaté après le run.
- *
- * Aucune sortie n'est créée et aucun total de km n'en tient compte. Déclarer
- * une sortie supprime la réponse de la semaine (trigger en base).
- */
-export interface WeeklyRunSkip {
-  week_key: string
-  user_number: number
-  declared_at: string
 }

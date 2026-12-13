@@ -451,8 +451,6 @@ export type ReactionKey = (typeof REACTION_CATALOG)[number]['key']
 /** Les cinq réactions du geste rapide, dans l'ordre de la palette compacte. */
 export const QUICK_REACTION_KEYS = ['like', 'love', 'laugh', 'run', 'fire'] as const
 
-export type QuickReactionKey = (typeof QUICK_REACTION_KEYS)[number]
-
 const BY_KEY = new Map<string, (typeof REACTION_CATALOG)[number]>(
   REACTION_CATALOG.map((entry) => [entry.key, entry])
 )

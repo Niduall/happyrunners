@@ -89,5 +89,3 @@ function getSnapshot(): TargetWednesday {
 export function useTargetWednesday(): TargetWednesday {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
-
-export { formatWeekLabel }

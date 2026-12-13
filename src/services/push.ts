@@ -15,7 +15,7 @@
  * Lue à l'appel (et non au chargement du module) pour rester testable et pour
  * qu'une variable d'environnement ajoutée après coup soit prise en compte.
  */
-export function vapidPublicKey(): string {
+function vapidPublicKey(): string {
   return import.meta.env.VITE_VAPID_PUBLIC_KEY ?? ''
 }
 

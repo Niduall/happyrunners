@@ -9,11 +9,11 @@ import { isoToEpoch } from './weatherApi'
  */
 
 /** Heure de départ du run, heure de Paris. */
-export const RUN_HOUR = 12
-export const RUN_MINUTE = 30
+const RUN_HOUR = 12
+const RUN_MINUTE = 30
 
 /** Durée prévue : le temps de courir, de revenir et de souffler. */
-export const RUN_DURATION_MINUTES = 90
+const RUN_DURATION_MINUTES = 90
 
 const ICS_LINE_MAX_BYTES = 74
 

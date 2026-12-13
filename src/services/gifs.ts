@@ -13,10 +13,10 @@
  * reste masqué plutôt que d'ouvrir un sélecteur cassé.
  */
 
-export const GIF_API_BASE = 'https://api.klipy.com/api/v1'
+const GIF_API_BASE = 'https://api.klipy.com/api/v1'
 
 /** Hôtes des fichiers servis par KLIPY (GIF et WebP animés). */
-export const GIF_FILE_HOSTS = [
+const GIF_FILE_HOSTS = [
   'static.klipy.com',
   'static1.klipy.com',
   'static2.klipy.com',
@@ -24,7 +24,7 @@ export const GIF_FILE_HOSTS = [
 ]
 
 /** Même limite que `messages.body` : une URL de GIF y tient largement. */
-export const MAX_GIF_URL_LENGTH = 500
+const MAX_GIF_URL_LENGTH = 500
 
 /** Nombre de GIFs par écran. Trois colonnes × huit rangées. */
 export const GIF_PAGE_SIZE = 24
@@ -41,7 +41,7 @@ export interface GifResult {
 }
 
 /** Clé de l'API, lue au moment de l'appel (utile aux tests). */
-export function gifApiKey(): string {
+function gifApiKey(): string {
   return (import.meta.env.VITE_KLIPY_API_KEY ?? '').trim()
 }
 

@@ -6,7 +6,7 @@ import type { Attendee } from './supabaseService'
  * Quatre semaines : assez pour couvrir une absence (vacances, blessure) sans
  * laisser un compte dormant occuper une ligne pour toujours.
  */
-export const ACTIVE_WINDOW_DAYS = 28
+const ACTIVE_WINDOW_DAYS = 28
 
 export interface PresenceOptions {
   /** Instant de référence ; injecté pour des tests déterministes. */
@@ -25,7 +25,7 @@ export interface PresenceOptions {
  * date illisible, on ne masque pas : une ligne de trop vaut mieux qu'une
  * personne active qui disparaît.
  */
-export function isProfileActive(
+function isProfileActive(
   profile: ProfileIdentity,
   now: Date = new Date()
 ): boolean {

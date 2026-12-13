@@ -26,11 +26,11 @@ import type { Message, ReactionKey } from '../types/supabase'
  * compromis : la conversation paraît vivante sans marteler la base. En
  * arrière-plan, on retombe sur le rythme habituel du projet.
  */
-export const CHAT_POLL_MS = 5000
-export const CHAT_HIDDEN_POLL_MS = 30000
+const CHAT_POLL_MS = 5000
+const CHAT_HIDDEN_POLL_MS = 30000
 
 /** Marqueur local d'un message pas encore confirmé par le serveur. */
-export type MessageStatus = 'sending' | 'failed'
+type MessageStatus = 'sending' | 'failed'
 
 export type ChatMessage = Message & { status?: MessageStatus }
 

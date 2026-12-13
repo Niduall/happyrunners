@@ -13,9 +13,19 @@ test('envoie un message et y répond avec une citation', async ({ page }) => {
   const original = `E2E original ${Date.now()}`
   await sendMessage(page, original)
 
-  // Clic droit = palette « Actions du message », comme l'appui long.
-  await page.getByText(original, { exact: true }).click({ button: 'right' })
-  await page.getByRole('button', { name: 'Répondre' }).click()
+  // Clic droit = palette « Actions du message », comme l'appui long. On vise la
+  // bulle elle-même (le texte du message peut aussi apparaître dans une
+  // citation) et on attend l'ouverture de la palette avant de choisir.
+  const originalBubble = page
+    .locator('.chat-message-text')
+    .filter({ hasText: original })
+    .first()
+  await expect(originalBubble).toBeVisible()
+  await originalBubble.click({ button: 'right' })
+
+  const actions = page.getByRole('group', { name: 'Actions du message' })
+  await expect(actions).toBeVisible()
+  await actions.getByRole('button', { name: 'Répondre' }).click()
 
   await expect(page.getByText(/Réponse à Test/)).toBeVisible()
   await expect(

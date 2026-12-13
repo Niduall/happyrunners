@@ -1407,8 +1407,10 @@ les scénarios tournent **uniquement sur la base de test** (`.env.test`).
 8. **`npm run lint` + `npm test` + `npm run build` obligatoires** avant de présenter un changement
 
 ## Known Issues
-- Vulnérabilités npm : 4 restantes, toutes `low`, dans l'outillage de build
-  (`workbox-build` → `deepmerge`) — jamais servies aux utilisateurs, aucun
-  correctif amont disponible ; `npm audit` pour le détail
-- Bundle au-dessus de 500 kB — warning Vite, pas bloquant — `npm run build` pour la taille exacte
 - Sécurité du PIN faible par conception (hash client simple, pas d'auth serveur) — acceptable pour un club de collègues, **pas** pour un usage réel
+- `npx knip` ne signale plus que l'import `npm:` de l'Edge Function Deno
+  (`supabase/functions/send-push`) : c'est un faux positif, la fonction ne fait
+  pas partie du bundle et n'est pas résolue par npm. Le reste de la passe de
+  consolidation a supprimé les exports et types morts.
+- La CI ne lance pas Playwright (base de test + navigateur requis) : les
+  scénarios E2E et l'audit axe-core se lancent à la main avant livraison.

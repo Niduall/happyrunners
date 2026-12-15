@@ -631,9 +631,11 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
   sinon la nouvelle version resterait en attente et aucun rechargement
   n'aurait lieu.
 - Un `update()` sans nouvelle version renvoie un 304 : pas de rechargement,
-  pas de clignotement. Un simple commit de doc change le CSS (Tailwind scanne
-  les `.md`), donc le `sw.js` : les onglets ouverts se rechargent aussi. C'est
-  rare et sans conséquence.
+  pas de clignotement. Tailwind v4 scanne aussi les `.md` : un commit de doc
+  **peut** changer le CSS — mais seulement si la prose contient un mot qui
+  ressemble à une classe utilitaire (`table`, `grid`, `flex`…). Un texte
+  ordinaire laisse le CSS identique. Dans les deux cas, c'est rare et sans
+  conséquence.
 - Vérifié de bout en bout en `preview` : rebuild à chaud → `visibilitychange`
   → rechargement automatique en moins de 8 s.
 

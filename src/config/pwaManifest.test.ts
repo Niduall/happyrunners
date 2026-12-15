@@ -29,6 +29,14 @@ describe('manifeste PWA', () => {
     expect(pwaManifest.theme_color).toBe('#593A5A')
   })
 
+  it('fixe l’identité de l’app, indépendamment de l’adresse de départ', () => {
+    // Sans `id`, le système le dérive de `start_url`. Le jour où `start_url`
+    // change, Android installe une seconde icône au lieu de mettre à jour
+    // celle qui existe : deux HappyRunners sur l'écran d'accueil.
+    expect(pwaManifest.id).toBe('/')
+    expect(pwaManifest.start_url).toBe('/')
+  })
+
   it('fournit des icônes 192, 512 et maskable', () => {
     const icons = pwaManifest.icons ?? []
     expect(icons.map((icon) => icon.sizes)).toEqual(

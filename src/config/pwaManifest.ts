@@ -18,6 +18,11 @@ export const pwaManifest: Partial<ManifestOptions> = {
   display: 'standalone',
   scope: '/',
   start_url: '/',
+  // Identité de l'app pour le système, indépendante de `start_url`. Sans `id`,
+  // Chrome le dérive de `start_url` : changer l'adresse de départ ferait
+  // apparaître une **seconde icône** sur Android au lieu de mettre à jour
+  // l'ancienne. On le fige donc maintenant, tant qu'il vaut encore `/`.
+  id: '/',
   icons: [
     {
       src: 'pwa-192x192.png',

@@ -70,7 +70,7 @@ describe('RunHistoryRow — ligne de sortie', () => {
       </ul>
     )
 
-    expect(screen.getByText('8,4 km · 52 min · 6:11/km')).toBeInTheDocument()
+    expect(screen.getByText('8,4 km · 52 min · 6:11/km · 9,7 km/h')).toBeInTheDocument()
   })
 
   it('n’affiche pas d’allure sans temps connu', () => {
@@ -86,6 +86,7 @@ describe('RunHistoryRow — ligne de sortie', () => {
 
     expect(screen.getByText('8,4 km')).toBeInTheDocument()
     expect(screen.queryByText(/\/km/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/km\/h/)).not.toBeInTheDocument()
   })
 
   it('charge le tracé seulement à l’ouverture', async () => {

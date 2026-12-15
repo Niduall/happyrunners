@@ -13,6 +13,7 @@ import {
   formatElevation,
   formatKm,
   formatPace,
+  formatSpeed,
   isEmptyWeek,
   type HistoryPerson,
   type HistoryWeek,
@@ -332,6 +333,10 @@ export function History() {
             Allure moyenne :{' '}
             <span className="font-medium text-gray-900">
               {formatPace(stats.averagePaceSecondsPerKm)}
+            </span>{' '}
+            ·{' '}
+            <span className="font-medium text-gray-900">
+              {formatSpeed(stats.averagePaceSecondsPerKm)}
             </span>{' '}
             sur les sorties où la distance et le temps sont connus.
           </p>

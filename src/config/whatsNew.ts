@@ -24,9 +24,9 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: '2026-12-09-temps-et-allure',
     date: '9 décembre 2026',
-    title: 'Ton temps et ton allure',
+    title: 'Ton temps, ton allure et ta vitesse',
     description:
-      'Indique la durée de ta sortie — ou joins un GPX horodaté — et retrouve ton allure dans l’historique, avec ta moyenne.',
+      'Indique la durée de ta sortie — ou joins un GPX horodaté — et retrouve ton allure et ta vitesse dans l’historique, avec tes moyennes.',
   },
   {
     id: '2026-12-08-gif',

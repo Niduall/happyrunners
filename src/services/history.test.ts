@@ -7,6 +7,7 @@ import {
   formatElevation,
   formatKm,
   formatPace,
+  formatSpeed,
   formatRunDay,
   isEmptyWeek,
   paceSecondsPerKm,
@@ -124,6 +125,11 @@ describe('formatters', () => {
   it('écrit l’allure en minutes et secondes par kilomètre', () => {
     expect(formatPace(5 * 60 + 12)).toBe('5:12/km')
     expect(formatPace(6 * 60)).toBe('6:00/km')
+  })
+
+  it('écrit la vitesse en km/h, dérivée de l’allure', () => {
+    expect(formatSpeed(5 * 60 + 12)).toBe('11,5 km/h')
+    expect(formatSpeed(6 * 60)).toBe('10 km/h')
   })
 
   it('ne calcule pas d’allure sans distance ou sans temps', () => {

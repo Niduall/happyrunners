@@ -459,8 +459,12 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
   liste. Saisie en heures/minutes/secondes, bornes refusant une faute de
   frappe (minutes et secondes ≤ 59). L'allure se calcule seulement si la
   distance **et** le temps sont connus et non nuls ; une sortie sans chrono
-  n'affiche aucune allure estimée. **Pas de classement à l'allure** : elle
-  reste une information personnelle dans l'historique.
+  n'affiche aucune allure estimée. **La vitesse (km/h) est affichée juste
+  après l'allure**, dérivée de la même donnée (`formatSpeed`) : ne pas la
+  recalculer séparément ni la stocker. La moyenne se fait sur les totaux des
+  sorties complètes (distance et temps connus), jamais en moyennant des
+  vitesses par sortie. **Pas de classement à l'allure ni à la vitesse** : ce
+  sont des informations personnelles dans l'historique.
 - **Une sortie « autre » saisit sa distance, son D+ et son temps** :
   `parcours_id` NULL et `parcours_name` porte le libellé libre. Tous les
   champs sont facultatifs : sans distance, km et D+ restent NULL — on ne
@@ -1236,7 +1240,7 @@ Ajouter un test pour toute nouvelle logique d'auth ou d'identification.
 ### Bout en bout (Playwright)
 
 ```bash
-npm run test:e2e       # 3 scénarios, Chrome local
+npm run test:e2e       # 3 parcours + 4 audits a11y, Chrome local
 npm run test:e2e:ui    # mode interface
 ```
 

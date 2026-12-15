@@ -6,6 +6,7 @@ import {
   formatDuration,
   formatKm,
   formatPace,
+  formatSpeed,
   paceSecondsPerKm,
 } from '../services/history'
 import { LazyMapView } from './LazyMapView'
@@ -62,6 +63,7 @@ export function RunHistoryRow({ run, weekKey, userNumber }: RunHistoryRowProps) 
     run.distanceKm != null ? formatKm(run.distanceKm) : null,
     run.durationSeconds != null ? formatDuration(run.durationSeconds) : null,
     pace != null ? formatPace(pace) : null,
+    pace != null ? formatSpeed(pace) : null,
   ]
     .filter((item): item is string => item != null)
     .join(' · ')

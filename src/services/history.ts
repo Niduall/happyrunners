@@ -93,6 +93,17 @@ export function formatPace(secondsPerKm: number): string {
 }
 
 /**
+ * « 10,7 km/h » — la vitesse correspondant à une allure.
+ *
+ * Même condition d'appel que `formatPace` : une allure positive. Ce n'est
+ * qu'une autre lecture de la même donnée, pas un calcul séparé à maintenir.
+ */
+export function formatSpeed(secondsPerKm: number, locale = 'fr-FR'): string {
+  const kmh = 3600 / Math.max(1, secondsPerKm)
+  return `${kmh.toLocaleString(locale, { maximumFractionDigits: 1 })} km/h`
+}
+
+/**
  * Allure d'une sortie, en secondes par kilomètre.
  *
  * Renvoie `null` si la distance ou le temps manque, ou si la distance est

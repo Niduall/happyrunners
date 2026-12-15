@@ -209,6 +209,7 @@ describe('Historique — semaines passées', () => {
 
     // 5520 s pour 16,4 km, sur les deux sorties où le temps est connu.
     expect(screen.getByText(/Allure moyenne/)).toHaveTextContent('5:37/km')
+    expect(screen.getByText(/Allure moyenne/)).toHaveTextContent('10,7 km/h')
   })
 
   it('n’affiche pas d’allure moyenne sans temps connu', async () => {

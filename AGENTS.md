@@ -637,6 +637,40 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
 - Vérifié de bout en bout en `preview` : rebuild à chaud → `visibilitychange`
   → rechargement automatique en moins de 8 s.
 
+### Installation de la PWA (vérifié le 15 décembre 2026)
+- **L'app est installable, sans réserve.** Contrôlé avec les outils du
+  navigateur, pas à l'œil : `Page.getAppManifest` et
+  `Page.getInstallabilityErrors` (CDP) renvoient **zéro erreur** de manifeste
+  et **zéro erreur d'installabilité**. Le seul code qui apparaît,
+  `in-incognito`, vient du contexte headless de Playwright — ce n'est pas un
+  défaut de l'app.
+- **`id: '/'` est figé dans le manifeste** (`src/config/pwaManifest.ts`).
+  Sans `id`, Chrome dérive l'identité de l'app depuis `start_url` : changer
+  l'adresse de départ un jour ferait installer une **seconde icône** sur
+  Android au lieu de mettre à jour l'ancienne. La valeur choisie est celle que
+  Chrome calculait déjà, donc les installations existantes ne changent pas
+  d'identité. `pwaManifest.test.ts` vérifie `id` et `start_url` ensemble.
+- **Les icônes sont de vrais PNG entièrement opaques** (aucun pixel
+  transparent), y compris `apple-touch-icon.png` (180 × 180). C'est
+  volontaire : iOS rend la transparence en **noir**, des coins transparents
+  donneraient des coins noirs sur l'écran d'accueil.
+- **Le précache contient toute l'application** : `index.html`, les deux CSS,
+  **tous les chunks de route** (`History`, `Chat`, `League`, `ParcoursList`,
+  `Admin`, `MapView`), le manifeste, les icônes et `push-handler.js` — 21
+  entrées. Vérifié réseau coupé : l'app s'ouvre et affiche son écran, et
+  l'historique comme la ligue fonctionnent alors qu'ils n'ont jamais été
+  visités. C'est ce qui rend le cache de lecture hors ligne utile.
+- **Pas d'`apple-touch-startup-image`** : au lancement depuis l'icône, iOS
+  montre un blanc avant le premier rendu. Le corriger demande une balise par
+  résolution d'appareil ; le coût d'entretien dépasse le gain. Décision
+  assumée, pas un oubli.
+- **Mettre à jour ≠ réinstaller.** L'icône installée se met à jour par le
+  service worker (voir « Mise à jour de la PWA »). Désinstaller une PWA efface
+  ses données locales : `pinTrust` (le PIN est redemandé), l'abonnement push
+  (à réactiver), `lastReadAt` (pastille de non-lus remise à zéro), les
+  compteurs de rappel et le cache hors ligne. Ne jamais conseiller une
+  réinstallation pour « récupérer la dernière version ».
+
 ### Filet de sécurité (erreurs de rendu)
 - `src/main.tsx` enveloppe **toute** l'application dans `ErrorBoundary`,
   au-dessus des fournisseurs : une erreur dans `AuthProvider` ou `App` doit
@@ -1287,6 +1321,7 @@ Fichiers à connaître (liste **non exhaustive** — `ls src/**/*.test.*` pour l
 | `src/components/RequireUser.test.tsx` | visiteur redirigé, connecté autorisé, attente du chargement |
 | `src/pages/Home.messages.test.tsx` | Messages absent sans identité, présent une fois connecté |
 | `src/config/vercelConfig.test.ts` | repli SPA de Vercel : toute route inconnue → `index.html` |
+| `src/config/pwaManifest.test.ts` | manifeste installable : nom, langue, couleurs, `id`, icônes PNG aux bonnes dimensions |
 | `src/pages/Admin.test.tsx` | code admin, recherche, réinitialisation et retrait du PIN |
 | `e2e/a11y.spec.ts` | axe-core : accueil, historique, ligue, messages sans violation |
 | `src/components/AdminPinResetModal.test.tsx` | validation du PIN, confirmation, retrait, panne |
@@ -1469,6 +1504,14 @@ les scénarios tournent **uniquement sur la base de test** (`.env.test`).
     vérifier, puis en prod, avant de pousser. La migration ajoute la colonne
     **nullable**, la remplit depuis les traces, puis pose `DEFAULT now()` et
     `NOT NULL` : l’inverse figerait toutes les lignes à `now()`.
+7ae. **Le précache de Workbox sert toute l’app, pas seulement `index.html`** —
+    les chunks de route (`History`, `League`, `Chat`, `ParcoursList`) sont
+    précachés, c’est pourquoi l’historique et la ligue s’ouvrent hors ligne
+    sans avoir été visités. Un réglage qui les exclurait (limite de taille,
+    `globIgnores`) casserait l’ouverture hors ligne en silence : la coquille
+    s’afficherait, puis la route échouerait sur un chunk manquant. Vérifier
+    le nombre d’entrées du précache (21) après toute modification de la
+    configuration Workbox.
 8. **`npm run lint` + `npm test` + `npm run build` obligatoires** avant de présenter un changement
 
 ## Known Issues

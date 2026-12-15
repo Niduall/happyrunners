@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { AuthProvider } from './hooks/useAuth'
 import { PushProvider } from './hooks/usePushNotifications'
 import { startNotificationCleanup } from './services/notificationCleanup'
@@ -15,10 +16,14 @@ if (import.meta.env.PROD) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AuthProvider>
-      <PushProvider>
-        <App />
-      </PushProvider>
-    </AuthProvider>
+    {/* Le plus haut possible : une erreur dans les fournisseurs doit aussi
+        afficher un écran lisible, pas une page blanche. */}
+    <ErrorBoundary>
+      <AuthProvider>
+        <PushProvider>
+          <App />
+        </PushProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   </StrictMode>
 )

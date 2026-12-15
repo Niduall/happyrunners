@@ -76,6 +76,8 @@ npm run build      # 0 erreur TypeScript
 | `src/hooks/useWeather.ts` | Météo mercredi 12h30 |
 | `src/services/supabaseService.ts` | API Supabase |
 | `src/lib/dates.ts` | dates en français via `Intl`, sans `date-fns` |
+| `src/components/ErrorBoundary.tsx` | filet global : écran d'erreur lisible et reprise unique sur chunk manquant |
+| `src/lib/chunkReload.ts` | détection d'un import dynamique en échec + rechargement anti-boucle |
 | `src/lib/supabase.ts` | client PostgREST seul (`@supabase/postgrest-js`) : `from()` et `rpc()` uniquement |
 | `src/services/storage.ts` | cache utilisateur local (invalide les ids non entiers) |
 | `src/services/offlineCache.ts` | cache de lecture hors ligne : `readThrough`, instantanés localStorage |
@@ -633,6 +635,31 @@ Entier attribué par la base (1, 2, 3…), **jamais modifié**.
   rare et sans conséquence.
 - Vérifié de bout en bout en `preview` : rebuild à chaud → `visibilitychange`
   → rechargement automatique en moins de 8 s.
+
+### Filet de sécurité (erreurs de rendu)
+- `src/main.tsx` enveloppe **toute** l'application dans `ErrorBoundary`,
+  au-dessus des fournisseurs : une erreur dans `AuthProvider` ou `App` doit
+  afficher un écran lisible, pas une page blanche. L'écran porte un `main`
+  (audit axe) et deux actions : recharger, revenir à l'accueil.
+- Deux cas sont distingués :
+  - **chunk manquant** (`Failed to fetch dynamically imported module`,
+    `Importing a module script failed`, `Loading chunk N failed`…) : la page
+    recharge une fois, car le nouveau HTML pointe vers les fichiers du
+    déploiement courant. C'est le cas d'un onglet resté ouvert pendant un
+    déploiement (ou du cache du service worker).
+  - **toute autre erreur** : écran d'erreur immédiat.
+- `reloadOnceForChunkError` (`src/lib/chunkReload.ts`) n'autorise qu'un
+  rechargement **par minute** (`sessionStorage`). Sans cette fenêtre, un
+  fichier réellement absent ferait boucler l'onglet à l'infini. Si le stockage
+  est indisponible (navigation privée restrictive), on n'essaie pas : l'écran
+  d'erreur vaut mieux qu'une boucle.
+- Ne pas ajouter de second rechargement automatique ailleurs (ni de
+  `location.reload()` au chargement) : deux mécanismes se cumuleraient.
+- ⚠️ Un `ErrorBoundary` ne rattrape que les **erreurs de rendu**. Celles des
+  gestionnaires d'événements, des `setTimeout` et des promesses non attendues
+  restent à traiter sur place.
+- Vérifié en E2E (`e2e/error-boundary.spec.ts`) en coupant le chunk `Admin` :
+  une seule reprise, puis l'écran d'erreur, zéro violation axe.
 
 ### Cycle : mercredi 14h → mercredi 14h
 - `getCurrentWeekKey()` = date du mercredi cible (`"2026-10-07"`)
@@ -1245,7 +1272,7 @@ Ajouter un test pour toute nouvelle logique d'auth ou d'identification.
 ### Bout en bout (Playwright)
 
 ```bash
-npm run test:e2e       # 3 parcours + 4 audits a11y, Chrome local
+npm run test:e2e       # 3 parcours + 4 audits a11y + reprise sur chunk manquant
 npm run test:e2e:ui    # mode interface
 ```
 
@@ -1256,6 +1283,9 @@ les scénarios tournent **uniquement sur la base de test** (`.env.test`).
   citée, réaction puis « qui a réagi ».
 - Un audit **axe-core** (`e2e/a11y.spec.ts`) scanne l'accueil, l'historique, la
   ligue et les messages : zéro violation attendue.
+- Un scénario (`e2e/error-boundary.spec.ts`) coupe le chunk `Admin` : l'app
+  recharge une fois, affiche l'écran d'erreur, et ne boucle pas. L'écran est
+  aussi audité par axe.
 - Compte dédié **Test E2E** (prénom/nom), créé au premier passage via
   « Passer sans PIN ». Ses messages sont supprimés en fin de scénario ; sa
   présence est remise à « Pas cette semaine ».

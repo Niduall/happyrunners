@@ -5,8 +5,7 @@ import { Card, CardHeader, CardContent, CardFooter } from './ui/Card'
 import { LazyMapView } from './LazyMapView'
 import { useParcoursPoints } from '../hooks/useParcoursPoints'
 import type { ParcoursSummary } from '../types'
-import { format } from 'date-fns'
-import { fr } from 'date-fns/locale'
+import { formatShortDate } from '../lib/dates'
 
 interface ParcoursCardProps {
   parcours: ParcoursSummary
@@ -100,7 +99,7 @@ export function ParcoursCard({
               )}
               <span className="flex items-center gap-1">
                 <Calendar className="w-4 h-4" />
-                {format(new Date(createdAt || new Date()), 'dd MMM yyyy', { locale: fr })}
+                {formatShortDate(new Date(createdAt || new Date()))}
               </span>
             </div>
           </div>

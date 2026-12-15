@@ -53,6 +53,10 @@ npm run build      # 0 erreur TypeScript
   ni Auth, ni Storage, ni Realtime : le client complet alourdissait le premier
   écran d'environ 50 Ko gzip pour des modules jamais appelés. Seuls `from()` et
   `rpc()` existent ici — ne pas réintroduire le client complet sans besoin.
+- **Dates** : `src/lib/dates.ts` formate avec `Intl.DateTimeFormat`
+  (jour, date courte, heure, clés `AAAA-MM-JJ`). `date-fns` a été retiré :
+  il ne servait que pour cinq opérations et pesait ~7 Ko gzip. Ne pas le
+  réintroduire pour un seul format ; ajouter un helper ici.
 - **SPA**: React 19 + React Router
 - **PWA**: vite-plugin-pwa, autoUpdate ; manifeste dans `src/config/pwaManifest.ts` (nom, `lang: fr`, couleur de marque, icônes PNG testées) ; mise à jour surveillée par `src/services/swUpdate.ts`
 - **Auth**: Prénom/Nom → `user_number` (entier attribué par la base, **jamais dérivé du nom**). PIN 4 chiffres hashé stocké en base (`user_profiles.pin_hash`), jamais en localStorage
@@ -71,6 +75,7 @@ npm run build      # 0 erreur TypeScript
 | `src/services/voteTallies.ts` | Décompte unique des votes (présents seulement), partagé par le hook et `getWeekTallies` |
 | `src/hooks/useWeather.ts` | Météo mercredi 12h30 |
 | `src/services/supabaseService.ts` | API Supabase |
+| `src/lib/dates.ts` | dates en français via `Intl`, sans `date-fns` |
 | `src/lib/supabase.ts` | client PostgREST seul (`@supabase/postgrest-js`) : `from()` et `rpc()` uniquement |
 | `src/services/storage.ts` | cache utilisateur local (invalide les ids non entiers) |
 | `src/services/offlineCache.ts` | cache de lecture hors ligne : `readThrough`, instantanés localStorage |

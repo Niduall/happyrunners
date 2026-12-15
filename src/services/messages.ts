@@ -1,5 +1,10 @@
-import { format, isSameDay, startOfDay, subDays } from 'date-fns'
-import { fr } from 'date-fns/locale'
+import {
+  formatDayLabel,
+  formatTime,
+  isSameLocalDay,
+  localDayKey,
+  previousDay,
+} from '../lib/dates'
 import type { Message, ReactionKey } from '../types/supabase'
 
 /**
@@ -110,13 +115,13 @@ export function groupMessagesByDay<T extends Message>(
     const date = new Date(message.created_at)
     const last = days[days.length - 1]
 
-    if (last && last.key === format(date, 'yyyy-MM-dd')) {
+    if (last && last.key === localDayKey(date)) {
       last.messages.push(message)
       continue
     }
 
     days.push({
-      key: format(date, 'yyyy-MM-dd'),
+      key: localDayKey(date),
       label: dayLabel(date, now),
       messages: [message],
     })
@@ -127,18 +132,17 @@ export function groupMessagesByDay<T extends Message>(
 
 /** Libellé d'un séparateur de jour. */
 export function dayLabel(date: Date, now: Date = new Date()): string {
-  if (isSameDay(date, now)) return 'Aujourd’hui'
+  if (isSameLocalDay(date, now)) return 'Aujourd’hui'
   // « Hier » se calcule par rapport à `now`, pas à l'horloge réelle :
   // sinon le libellé change selon le jour où les tests tournent.
-  if (isSameDay(date, subDays(startOfDay(now), 1))) return 'Hier'
+  if (isSameLocalDay(date, previousDay(now))) return 'Hier'
 
-  const label = format(date, 'EEEE d MMMM', { locale: fr })
-  return label.charAt(0).toUpperCase() + label.slice(1)
+  return formatDayLabel(date)
 }
 
 /** Heure d'envoi, format 24 h. */
 export function formatMessageTime(createdAt: string): string {
-  return format(new Date(createdAt), 'HH:mm')
+  return formatTime(new Date(createdAt))
 }
 
 /**

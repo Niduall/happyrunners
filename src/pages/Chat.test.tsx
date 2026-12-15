@@ -231,6 +231,9 @@ describe('Chat — le fil reste au bas', () => {
     mockGet.mockResolvedValue([message('m1', 2, 'Bonjour')])
     renderChat()
     const log = await screen.findByRole('log')
+    // Attendre le message : sinon l'effet d'arrivée en bas peut s'exécuter
+    // après le réglage manuel du défilement et fausser le test.
+    await screen.findByText('Bonjour')
     setScrollMetrics(log, 1200, 0)
     log.scrollTop = 0
 
@@ -247,6 +250,9 @@ describe('Chat — le fil reste au bas', () => {
       mockGet.mockResolvedValue([message('m1', 2, 'Bonjour')])
       renderChat()
       const log = await screen.findByRole('log')
+      // Attendre le message : sinon l'effet d'arrivée en bas peut s'exécuter
+      // après le réglage manuel du défilement et fausser le test.
+      await screen.findByText('Bonjour')
       setScrollMetrics(log, 1400, 0)
 
       act(() => fake.resize(420))
@@ -277,6 +283,9 @@ describe('Chat — le fil reste au bas', () => {
       mockGet.mockResolvedValue([message('m1', 2, 'Bonjour')])
       renderChat()
       const log = await screen.findByRole('log')
+      // Attendre le message : sinon l'effet d'arrivée en bas peut s'exécuter
+      // après le réglage manuel du défilement et fausser le test.
+      await screen.findByText('Bonjour')
       setScrollMetrics(log, 1200, 400)
       log.scrollTop = 800
 
@@ -309,6 +318,9 @@ describe('Chat — le fil reste au bas', () => {
       mockGet.mockResolvedValue([message('m1', 2, 'Bonjour')])
       renderChat()
       const log = await screen.findByRole('log')
+      // Attendre le message : sinon l'effet d'arrivée en bas peut s'exécuter
+      // après le réglage manuel du défilement et fausser le test.
+      await screen.findByText('Bonjour')
       setScrollMetrics(log, 1400, 400)
 
       log.scrollTop = 0
@@ -329,6 +341,9 @@ describe('Chat — le fil reste au bas', () => {
       mockGet.mockResolvedValue([message('m1', 2, 'Bonjour')])
       renderChat()
       const log = await screen.findByRole('log')
+      // Attendre le message : sinon l'effet d'arrivée en bas peut s'exécuter
+      // après le réglage manuel du défilement et fausser le test.
+      await screen.findByText('Bonjour')
       setScrollMetrics(log, 1400, 400)
       log.scrollTop = 0
       fireEvent.scroll(log)

@@ -1407,6 +1407,15 @@ les scénarios tournent **uniquement sur la base de test** (`.env.test`).
 8. **`npm run lint` + `npm test` + `npm run build` obligatoires** avant de présenter un changement
 
 ## Known Issues
+- Vulnérabilités npm : 4 `moderate`, uniquement dans l'outillage de build
+  (`vite-plugin-pwa` → `workbox-build` → `glob`/`minimatch`). Il n'existe pas
+  de correctif sans rétrograder `vite-plugin-pwa` (ce que propose
+  `npm audit fix --force`) ; elles ne sont jamais servies aux utilisateurs.
+  Ne pas lancer ce `--force` pour faire passer l'audit au vert.
+- Depuis Vite 8.4 (Rolldown), le chunk d'entrée absorbe des modules partagés
+  qui vivaient dans les chunks différés : `index-*.js` gagne ~3 Ko gzip alors
+  que le **total** JS baisse légèrement. Comparer le total des assets avant de
+  conclure à une régression de bundle.
 - Sécurité du PIN faible par conception (hash client simple, pas d'auth serveur) — acceptable pour un club de collègues, **pas** pour un usage réel
 - `npx knip` ne signale plus que l'import `npm:` de l'Edge Function Deno
   (`supabase/functions/send-push`) : c'est un faux positif, la fonction ne fait

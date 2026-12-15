@@ -1425,6 +1425,10 @@ les scénarios tournent **uniquement sur la base de test** (`.env.test`).
   qui vivaient dans les chunks différés : `index-*.js` gagne ~3 Ko gzip alors
   que le **total** JS baisse légèrement. Comparer le total des assets avant de
   conclure à une régression de bundle.
+- **TypeScript 7 n'est pas encore applicable** : `typescript-eslint` 8.76
+  (dernière version stable) exige `typescript < 6.1.0`. Ne pas forcer avec
+  `--legacy-peer-deps` : le lint TypeScript tournerait sur une version non
+  supportée. Attendre le support amont, puis relancer toute la suite.
 - Sécurité du PIN faible par conception (hash client simple, pas d'auth serveur) — acceptable pour un club de collègues, **pas** pour un usage réel
 - `npx knip` ne signale plus que l'import `npm:` de l'Edge Function Deno
   (`supabase/functions/send-push`) : c'est un faux positif, la fonction ne fait

@@ -32,6 +32,7 @@ npm test           # Unit + integration tests (Vitest)
 npm test:watch     # Watch mode
 npm run test:e2e   # Bout en bout (Playwright, base de test)
 npm run test:e2e:ui
+npm run perf       # LCP/CLS/TBT sur un preview local (base de test)
 npm run lint       # ESLint (TypeScript + règles React hooks)
 npm run lint:fix   # ESLint avec corrections automatiques
 npm run typecheck  # tsc --noEmit
@@ -970,6 +971,30 @@ mardi. Ne pas le réintroduire.
 - Les erreurs dynamiques portent `role="alert"` (jamais un simple texte rouge).
 - Les en-têtes de tableau ont `scope="col"`.
 
+### Performance perçue (audit du 15 décembre 2026)
+- **Mesure** : `npx vite build --mode test`, `npx vite preview --mode test
+  --port 4174`, puis `npm run perf` (`scripts/perf-audit.mjs`). Profil Slow 4G
+  (1,6 Mbit/s, 150 ms de latence), processeur bridé ×4, cache vidé, viewport
+  390 × 844. Le script se connecte au compte « Test E2E » de la base de test :
+  ne jamais le lancer contre la prod.
+- **Résultats** : accueil connecté LCP ≈ 1,8 s, **CLS 0,02**, TBT ≈ 0 ;
+  première visite (déconnecté) LCP ≈ 1,6 s, TBT ≈ 0,35 s ; historique ouvert à
+  froid LCP ≈ 2,2 s, CLS 0,06. Avant correction, le CLS de l'accueil connecté
+  valait **0,45** : la page sautait pendant ~600 ms.
+- **Cause** : chaque bloc de l'accueil s'insérait à son rythme. Le rappel de
+  sortie (216 px) poussait « Qui vient ? », la météo remplaçait un cartouche
+  trop court, la carte de notifications apparaissait ensuite.
+- **Correctif** : `firstLoad` dans `Home` attend les présences, l'annuaire et
+  la sortie à déclarer, puis peint tout le contenu **en une fois** sous
+  l'en-tête. `HomeSkeleton` occupe la place entre-temps (`role="status"`,
+  hauteurs proches des blocs réels).
+- **Règle** : ne pas réintroduire d'insertion tardive au-dessus du contenu déjà
+  affiché. Un bloc chargé après coup doit être sous le contenu stable, ou
+  annoncé par un squelette de même hauteur. C'est ce déplacement d'éléments
+  visibles que mesure le CLS.
+- Un bundle plus léger ne garantit pas une page plus stable : comparer
+  LCP **et** CLS **et** TBT avant de conclure.
+
 ### Interface — tenue (tâche 20)
 - **La date du run n'est écrite qu'une fois** : dans la carte « Tu viens ? »
   (`Mercredi 28 octobre · 12h30 · dans 3 jours`). Ne pas la répéter dans les
@@ -1266,6 +1291,7 @@ Fichiers à connaître (liste **non exhaustive** — `ls src/**/*.test.*` pour l
 | `e2e/a11y.spec.ts` | axe-core : accueil, historique, ligue, messages sans violation |
 | `src/components/AdminPinResetModal.test.tsx` | validation du PIN, confirmation, retrait, panne |
 | `src/test/setup.ts` | mock Supabase global + cleanup |
+| `scripts/perf-audit.mjs` | LCP/CLS/TBT en Slow 4G sur le premier écran, l'accueil connecté et l'historique |
 
 Ajouter un test pour toute nouvelle logique d'auth ou d'identification.
 

@@ -28,6 +28,30 @@ import { useTargetWednesday } from '../hooks/useTargetWednesday'
 import type { RunChoice } from '../hooks/useHistory'
 import type { DeclareRunTarget } from '../components/DeclareRunModal'
 
+/**
+ * Squelette de l'accueil pendant la première vague de données.
+ *
+ * Sans lui, chaque bloc s'insérait à son rythme : la carte météo poussait le
+ * tableau, le rappel de sortie poussait tout le reste, et la page sautait
+ * pendant plusieurs centaines de millisecondes (CLS mesuré > 0,4 sur mobile).
+ * Une seule silhouette, remplacée en une fois, évite ce mouvement.
+ *
+ * Les hauteurs imitent les blocs réels (bandeau de présence, tableau, météo)
+ * pour que le remplacement ne décale rien.
+ */
+function HomeSkeleton() {
+  return (
+    <div role="status" aria-label="Chargement de l’accueil" className="space-y-6">
+      <div className="h-32 animate-pulse rounded-xl bg-gray-200/70" />
+      <div className="space-y-3">
+        <div className="h-6 w-36 animate-pulse rounded bg-gray-200/70" />
+        <div className="h-52 animate-pulse rounded-xl bg-gray-200/70" />
+      </div>
+      <div className="h-44 animate-pulse rounded-xl bg-gray-200/70" />
+    </div>
+  )
+}
+
 export function Home() {
   const navigate = useNavigate()
   const { isAuthenticated, user } = useAuth()
@@ -65,7 +89,7 @@ export function Home() {
    * L'annuaire complet : il permet d'afficher aussi les personnes qui n'ont
    * pas répondu. Échec silencieux → on retombe sur les seules réponses.
    */
-  const { profiles } = useProfiles(isAuthenticated)
+  const { profiles, loading: profilesLoading } = useProfiles(isAuthenticated)
 
   /**
    * La sortie la plus récente encore déclarable (jusqu'au mercredi suivant
@@ -73,6 +97,12 @@ export function Home() {
    * ça, il fallait penser à ouvrir l'historique dans la semaine.
    */
   const lastRun = useLastRun(isAuthenticated ? (user?.id ?? null) : null)
+  /**
+   * Première vague : présences, annuaire et sortie à déclarer arrivent
+   * ensemble. On attend qu'elles soient là pour peindre le contenu en une
+   * fois, plutôt que d'insérer une carte puis une autre au milieu de la page.
+   */
+  const firstLoad = attendanceLoading || profilesLoading || lastRun.loading
   const [declaringLastRun, setDeclaringLastRun] = useState(false)
 
   /**
@@ -247,7 +277,7 @@ export function Home() {
           </div>
         )}
 
-        {isAuthenticated && (
+        {isAuthenticated && (firstLoad ? <HomeSkeleton /> : (
           <>
             {/* Les nouveautés du dernier déploiement, une fois par appareil.
                 Au-dessus du reste : c'est un signal, il ne doit pas se perdre
@@ -481,7 +511,7 @@ export function Home() {
               </div>
             )}
           </>
-        )}
+        ))}
       </main>
 
       {declaringLastRun && lastRunTarget && (

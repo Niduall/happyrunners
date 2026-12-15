@@ -116,10 +116,10 @@ beforeEach(() => {
 })
 
 describe('Accueil — parcours avant la réponse', () => {
-  it('montre les parcours et les votes même sans avoir répondu', () => {
+  it('montre les parcours et les votes même sans avoir répondu', async () => {
     renderHome()
 
-    expect(screen.getByText('Parcours proposés')).toBeInTheDocument()
+    expect(await screen.findByText('Parcours proposés')).toBeInTheDocument()
     expect(screen.getByText('Bords de Marne')).toBeInTheDocument()
     expect(screen.getByText('2 personnes')).toBeInTheDocument()
     expect(
@@ -127,29 +127,33 @@ describe('Accueil — parcours avant la réponse', () => {
     ).toBeInTheDocument()
   })
 
-  it('ne propose pas de ligne sélectionnable tant que la présence n’est pas confirmée', () => {
+  it('ne propose pas de ligne sélectionnable tant que la présence n’est pas confirmée', async () => {
     renderHome()
 
+    await screen.findByText('Bords de Marne')
     expect(
       screen.queryByRole('button', { name: /Bords de Marne/ })
     ).not.toBeInTheDocument()
   })
 
-  it('ouvre le vote une fois « Je viens » choisi', () => {
+  it('ouvre le vote une fois « Je viens » choisi', async () => {
     mockAttendance.mockReturnValue(attendance({ myStatus: 'going', showParcours: true }))
 
     renderHome()
 
     expect(
-      screen.getByRole('button', { name: /Bords de Marne/ })
+      await screen.findByRole('button', { name: /Bords de Marne/ })
     ).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('masque les parcours après « Pas cette semaine »', () => {
+  it('masque les parcours après « Pas cette semaine »', async () => {
     mockAttendance.mockReturnValue(attendance({ myStatus: 'skip' }))
 
     renderHome()
 
+    // Attendre la fin du squelette : sinon l'absence serait vraie avant même
+    // que la question de présence ne soit posée.
+    await screen.findByText('Tu viens ?')
     expect(screen.queryByText('Parcours proposés')).not.toBeInTheDocument()
   })
 })
